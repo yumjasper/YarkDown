@@ -1,6 +1,6 @@
 import type { MarkedExtension, Tokens } from 'marked';
 
-export type TConversationRole = 'user' | 'assistant';
+export type TConversationRole = 'question' | 'answer';
 
 export interface IConversationToken {
     type: 'aiConversation';
@@ -8,6 +8,20 @@ export interface IConversationToken {
     text: string;
     role: TConversationRole;
     tokens: Tokens.Generic[];
+}
+
+// Old documents use the AI-specific user/assistant words; keep reading them.
+const ROLE_ALIASES: Record<string, TConversationRole> = {
+    question: 'question',
+    answer: 'answer',
+    user: 'question',
+    assistant: 'answer',
+};
+
+const ROLE_PATTERN = 'question|answer|user|assistant';
+
+export function cssRole(role: TConversationRole): 'user' | 'assistant' {
+    return role === 'question' ? 'user' : 'assistant';
 }
 
 export function conversationFence(text: string): string {
@@ -21,7 +35,7 @@ export function conversationMarkdown(role: TConversationRole, text: string): str
 }
 
 function readConversation(src: string) {
-    const opening = /^(:{3,})[ \t]+(user|assistant)[ \t]*\r?\n/.exec(src);
+    const opening = new RegExp(`^(:{3,})[ \\t]+(${ROLE_PATTERN})[ \\t]*\\r?\\n`).exec(src);
     if (!opening)
         return;
 
@@ -43,7 +57,7 @@ function readConversation(src: string) {
                 return {
                     raw: src.slice(0, end),
                     text: src.slice(opening[0].length, offset).replace(/\r\n?/g, '\n').replace(/\n$/, ''),
-                    role: opening[2] as TConversationRole,
+                    role: ROLE_ALIASES[opening[2]],
                 };
             }
             const code = /^ {0,3}(`{3,}|~{3,})/.exec(line);
@@ -60,7 +74,7 @@ export default function aiConversationExtension(): MarkedExtension {
             name: 'aiConversation',
             level: 'block',
             start(src) {
-                const match = /(?:^|\n):{3,}[ \t]+(?:user|assistant)[ \t]*\r?\n/.exec(src);
+                const match = new RegExp(`(?:^|\\n):{3,}[ \\t]+(?:${ROLE_PATTERN})[ \\t]*\\r?\\n`).exec(src);
                 return match ? match.index + (match[0].startsWith('\n') ? 1 : 0) : undefined;
             },
             tokenizer(src) {
@@ -75,8 +89,10 @@ export default function aiConversationExtension(): MarkedExtension {
             },
             renderer(token) {
                 const conversation = token as IConversationToken;
-                const label = conversation.role === 'user' ? '用户' : 'AI';
-                return `<section class="mu-ai-message mu-ai-message-${conversation.role}" data-ai-role="${conversation.role}"><div class="mu-ai-message-label">${label}</div>\n${this.parser.parse(conversation.tokens)}</section>\n`;
+                const css = cssRole(conversation.role);
+                // Messages carry no visible caption: the same box can hold a
+                // question, a self-answer or any participant's reply.
+                return `<section class="mu-ai-message mu-ai-message-${css}" data-ai-role="${conversation.role}">\n${this.parser.parse(conversation.tokens)}</section>\n`;
             },
         }],
     };

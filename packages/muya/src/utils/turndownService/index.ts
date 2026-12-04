@@ -284,7 +284,12 @@ export function usePluginsAddRules(turndownService: TurndownService) {
         filter: node => isHTMLElement(node) && node.classList.contains('mu-ai-message')
             && (node.classList.contains('mu-ai-message-user') || node.classList.contains('mu-ai-message-assistant')),
         replacement(content, node) {
-            const role = isHTMLElement(node) && node.classList.contains('mu-ai-message-user') ? 'user' : 'assistant';
+            const element = isHTMLElement(node) ? node : undefined;
+            const isAnswer = element?.getAttribute('data-ai-role') === 'answer'
+                || element?.classList.contains('mu-ai-message-assistant');
+            const role = isAnswer
+                ? 'answer'
+                : 'question';
             return `\n\n${conversationMarkdown(role, content.trim())}\n`;
         },
     });

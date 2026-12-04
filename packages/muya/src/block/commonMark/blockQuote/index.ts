@@ -1,6 +1,7 @@
 import type { Muya } from '../../../muya';
 import type { IBlockQuoteState } from '../../../state/types';
 import { mixins } from '../../../utils';
+import { cssRole } from '../../../utils/marked/extensions/aiConversation';
 import Parent from '../../base/parent';
 import IContainerQueryBlock from '../../mixins/containerQueryBlock';
 import { ScrollPage } from '../../scrollPage';
@@ -16,14 +17,12 @@ class BlockQuote extends Parent {
         blockQuote._meta = state.meta;
         if (state.meta?.conversationRole) {
             const role = state.meta.conversationRole;
-            blockQuote.domNode!.classList.add('mu-ai-message', `mu-ai-message-${role}`);
+            const css = cssRole(role);
+            blockQuote.domNode!.classList.add('mu-ai-message', `mu-ai-message-${css}`);
             blockQuote.domNode!.setAttribute('data-ai-role', role);
-            blockQuote.domNode!.setAttribute('aria-label', role === 'user' ? '用户问题' : 'AI 回答');
-            const label = document.createElement('div');
-            label.className = 'mu-ai-message-label';
-            label.contentEditable = 'false';
-            label.textContent = role === 'user' ? '用户' : 'AI';
-            blockQuote.domNode!.appendChild(label);
+            // No visible caption: messages may hold self-answers or multi-party
+            // replies, so a role word in the UI would be misleading.
+            blockQuote.domNode!.setAttribute('aria-label', role === 'question' ? '提问' : '回答');
         }
 
         for (const child of state.children)

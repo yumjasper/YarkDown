@@ -4,7 +4,7 @@
 .side-bar-toc .el-tree-node__content,
 .editor-tabs .tabs-container li,
 .menu-bar-item { border-radius: 7px; }
-.side-bar { border-right: 1px solid color-mix(in srgb, var(--editorColor) 8%, transparent); }
+.side-bar { border-right: none; }
 .editor-context-menu,
 .bottom-toolbar-popover,
 .command-palette .commands,

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { sendIpcToRenderer, clickMenuById, closeApp, enterSourceMode, exitSourceMode, getMarkdownContent, launchWithMarkdown, expectNoRendererErrors } from './helpers'
 
-const markdown = '# AI 对话笔记\n\n::: user\n请解释 **Markdown** 的用途。\n:::\n\n::: assistant\n## 回答\n\nMarkdown 可以整理知识。\n\n- **标题**明确结构\n- `代码`保留细节\n\n```js\nconsole.log("Hello")\n```\n:::\n\n后续笔记\n'
+const markdown = '# AI 对话笔记\n\n::: question\n请解释 **Markdown** 的用途。\n:::\n\n::: answer\n## 回答\n\nMarkdown 可以整理知识。\n\n- **标题**明确结构\n- `代码`保留细节\n\n```js\nconsole.log("Hello")\n```\n:::\n\n后续笔记\n'
 
 test('AI conversation layout, Markdown paste, insert, source round trip and save', async() => {
   test.setTimeout(90000)
@@ -32,18 +32,18 @@ test('AI conversation layout, Markdown paste, insert, source round trip and save
     await clickMenuById(app, 'aiConversationMenuItem')
     await expect(editor.locator('.mu-ai-message-user')).toHaveCount(2)
     await expect(editor.locator('.mu-ai-message-assistant')).toHaveCount(2)
-    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('在这里粘贴你的问题')
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('在这里粘贴提问内容')
     await app.evaluate(({ clipboard }) => clipboard.writeText('追问：**举个例子**。\n\n- 第一项\n- 第二项'))
     await page.keyboard.press('Control+v')
     const followup = editor.locator('.mu-ai-message-user').last()
     await expect(followup).toContainText('追问')
     await expect(followup.locator('strong')).toHaveText('举个例子')
     await expect(followup.locator('.mu-bullet-list')).toHaveCount(1)
-    await expect(followup).not.toContainText('在这里粘贴你的问题')
+    await expect(followup).not.toContainText('在这里粘贴提问内容')
 
     const normalized = await getMarkdownContent(page, app)
-    expect(normalized.match(/^::: user$/gm)).toHaveLength(2)
-    expect(normalized.match(/^::: assistant$/gm)).toHaveLength(2)
+    expect(normalized.match(/^::: question$/gm)).toHaveLength(2)
+    expect(normalized.match(/^::: answer$/gm)).toHaveLength(2)
     expect(normalized).toContain('追问：**举个例子**')
     await page.locator('.editor-component .mu-ai-message-user').last().locator('.mu-paragraph-content').first().click()
     await sendIpcToRenderer(app, 'mt::editor-ask-file-save')

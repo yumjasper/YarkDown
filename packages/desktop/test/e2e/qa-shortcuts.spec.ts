@@ -18,8 +18,8 @@ test('Q and A insert separate editable messages with Alt shortcuts', async() => 
     await expect(page.locator('.editor-component .mu-ai-message-assistant')).toHaveCount(1)
     await page.keyboard.type('Answer')
     const markdown = await getMarkdownContent(page, app)
-    expect(markdown).toContain('::: user\nQuestion\n:::')
-    expect(markdown).toContain('::: assistant\nAnswer\n:::')
+    expect(markdown).toContain('::: question\nQuestion\n:::')
+    expect(markdown).toContain('::: answer\nAnswer\n:::')
     await sendIpcToRenderer(app, 'mt::editor-edit-action', 'undo')
     await expectNoRendererErrors(app)
   } finally {

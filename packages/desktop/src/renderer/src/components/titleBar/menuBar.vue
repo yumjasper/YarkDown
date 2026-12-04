@@ -22,6 +22,17 @@
     >
       {{ item.checked ? '✓ ' : '' }}{{ item.label }}
     </button>
+    <button
+      type="button"
+      class="menu-bar-item annotation-mode-toggle"
+      :class="{ 'is-checked': commentsStore.annotationMode }"
+      :aria-pressed="commentsStore.annotationMode"
+      :title="commentsStore.annotationMode ? modeExitLabel : modeEnterLabel"
+      @mousedown.stop.prevent
+      @click="toggleAnnotationMode"
+    >
+      {{ modeLabel }}{{ commentsStore.annotationMode ? ' ✓' : '' }}
+    </button>
     <teleport to="body">
       <menu-panel
         v-if="openedIndex >= 0"
@@ -41,6 +52,19 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { MenuBarItem } from '@shared/types/menu'
 import MenuPanel from './menuPanel.vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useMarkdownCommentsStore } from '@/store/markdownComments'
+
+const commentsStore = useMarkdownCommentsStore()
+const { locale } = useI18n()
+const modeLabel = computed(() => locale.value.startsWith('zh') ? '批注模式' : 'Annotation mode')
+const modeEnterLabel = computed(() => locale.value.startsWith('zh') ? '进入批注模式：选中文字显示批注菜单' : 'Enter annotation mode: show comments for selected text')
+const modeExitLabel = computed(() => locale.value.startsWith('zh') ? '退出批注模式：选中文字显示 Markdown 菜单' : 'Exit annotation mode: show Markdown tools for selected text')
+const toggleAnnotationMode = () => {
+  dismiss()
+  commentsStore.annotationMode = !commentsStore.annotationMode
+}
 
 const items = ref<MenuBarItem[]>([])
 const openedIndex = ref(-1)
@@ -158,7 +182,8 @@ onBeforeUnmount(() => {
   border-radius: 7px;
 }
 .menu-bar-item:hover:not(:disabled),
-.menu-bar-item.is-open {
+.menu-bar-item.is-open,
+.menu-bar-item.is-checked {
   background-color: rgba(128, 128, 128, 0.2);
 }
 .menu-bar-item:disabled {

@@ -1034,16 +1034,19 @@ This markdown cheatsheet was created by [@jonschlinkert](https://twitter.com/jon
 
 ## AI conversation / AI 对话
 
-YarkText supports editable chat messages using colon fences. This is a YarkText
+YarkText supports editable Q&A messages using colon fences. This is a YarkText
 extension, not standard CommonMark or GFM. Insert a question-and-answer pair via
 **Paragraph → Insert AI Conversation**, or type `/AI` and choose **AI Conversation**.
+Use **Alt+Q** to insert only a question message and **Alt+A** to insert only an
+answer message. Messages have no visible role label, so the same box can hold an
+AI answer, a self-answer or any participant's reply.
 
 ```markdown
-::: user
+::: question
 请解释一下 **Markdown**，并给出示例。
 :::
 
-::: assistant
+::: answer
 
 ## 回答
 
@@ -1054,18 +1057,20 @@ Markdown 是一种轻量标记语言。
   :::
 ```
 
-The user message is a narrower rounded bubble aligned to the right; the assistant
-answer is a square full-column card aligned to the left. Click inside either
+The question message is a narrower rounded bubble aligned to the right; the answer
+message is a square full-column card aligned to the left. Click inside either
 message to edit it normally or paste Markdown. The inserted placeholder text is
-editable content; replace it with your own question and the AI answer. Repeat the
-two blocks for follow-up questions. No AI service is called and no text is sent
-outside the application.
+editable content; replace it with your own text. Repeat the two blocks for
+follow-up questions. No AI service is called and no text is sent outside the
+application.
 
-The opening and closing `:::` markers must occupy their own lines. Only `user`
-and `assistant` are recognized. Both messages support ordinary nested Markdown.
-Code fences can include literal `:::` lines. To nest message blocks, give the
-outer message a longer colon fence such as `::::`; its closing fence must have
-the same length. An unfinished message stays ordinary text until closed.
+The opening and closing `:::` markers must occupy their own lines. The recognized
+roles are `question` and `answer`; older documents using `user` and `assistant`
+still render, but new documents always use the neutral words. Both messages
+support ordinary nested Markdown. Code fences can include literal `:::` lines. To
+nest message blocks, give the outer message a longer colon fence such as `::::`;
+its closing fence must have the same length. An unfinished message stays ordinary
+text until closed.
 
 The source mode and saved `.md` preserve the conversation syntax. HTML and PDF
 export retain the conversation layout. Other Markdown renderers may show the

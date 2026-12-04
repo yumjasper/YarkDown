@@ -31,23 +31,7 @@
     border-radius: 0;
 }
 
-.mu-ai-message > .mu-ai-message-label {
-    margin-bottom: 0.65em;
-
-    color: inherit;
-    font-weight: 600;
-    font-size: 0.75em;
-    line-height: 1.4;
-    letter-spacing: 0.04em;
-
-    user-select: none;
-}
-
-.mu-ai-message-user > .mu-ai-message-label {
-    text-align: right;
-}
-
-.mu-ai-message > :nth-child(2) {
+.mu-ai-message > :first-child {
     margin-top: 0;
 }
 
@@ -85,7 +69,7 @@
         print-color-adjust: exact;
     }
 
-    .mu-ai-message-label {
-        break-after: avoid;
+    .mu-ai-message {
+        break-inside: avoid;
     }
 }

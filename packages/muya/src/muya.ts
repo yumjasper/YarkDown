@@ -160,6 +160,14 @@ export class Muya {
 
     public readonly version = typeof window.MUYA_VERSION === 'undefined' ? 'dev' : window.MUYA_VERSION;
     public options: IMuyaOptions = MUYA_DEFAULT_OPTIONS;
+
+    setSelectionToolbarEnabled(enabled: boolean) {
+        const toolbar = this._uiPlugins.formatPicker as { setEnabled: (value: boolean) => void } | undefined;
+        if (!toolbar)
+            return;
+        toolbar.setEnabled(enabled);
+    }
+
     public eventCenter: EventCenter;
     public domNode: HTMLElement;
     public editor: Editor;
@@ -909,17 +917,17 @@ export class Muya {
     }
 
     /** Insert a selected role or a complete pair after the outermost cursor block. */
-    insertAIConversation({ block = this._outmostBlockAtCursor(), replace = false, role }: { block?: Parent | null; replace?: boolean; role?: 'user' | 'assistant' } = {}) {
+    insertAIConversation({ block = this._outmostBlockAtCursor(), replace = false, role }: { block?: Parent | null; replace?: boolean; role?: 'question' | 'answer' } = {}) {
         if (!block)
             return;
         const { jsonState, history } = this.editor;
         jsonState.flush();
         history.cutoff();
         const states = [
-            { name: 'block-quote' as const, meta: { conversationRole: 'user' as const }, children: [{ name: 'paragraph' as const, text: '在这里粘贴你的问题（支持 Markdown）' }] },
-            { name: 'block-quote' as const, meta: { conversationRole: 'assistant' as const }, children: [{ name: 'paragraph' as const, text: '在这里粘贴 AI 的回答（支持 Markdown）' }] },
+            { name: 'block-quote' as const, meta: { conversationRole: 'question' as const }, children: [{ name: 'paragraph' as const, text: '在这里粘贴提问内容（支持 Markdown）' }] },
+            { name: 'block-quote' as const, meta: { conversationRole: 'answer' as const }, children: [{ name: 'paragraph' as const, text: '在这里粘贴回答内容（支持 Markdown）' }] },
         ];
-        const question = ScrollPage.loadBlock('block-quote').create(this, states[role === 'assistant' ? 1 : 0]);
+        const question = ScrollPage.loadBlock('block-quote').create(this, states[role === 'answer' ? 1 : 0]);
         const answer = role ? undefined : ScrollPage.loadBlock('block-quote').create(this, states[1]);
         if (replace || (block.blockName === 'paragraph' && this._blockLeadingText(block).trim() === ''))
             block.replaceWith(question);

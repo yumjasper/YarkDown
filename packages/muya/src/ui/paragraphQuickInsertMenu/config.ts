@@ -75,7 +75,7 @@ export const MENU_CONFIG: IQuickInsertMenuItem[] = [
             },
             {
                 title: 'AI Conversation',
-                subTitle: '::: user / ::: assistant',
+                subTitle: '::: question / ::: answer',
                 label: 'ai-conversation',
                 icon: quoteIcon,
             },

@@ -157,7 +157,8 @@ const setupDragDropHandler = (): void => {
           e.dataTransfer.items.length === 1 &&
           e.dataTransfer.items[0]!.type.indexOf('image') > -1
         ) {
-          // Do nothing
+          // A single image file is inserted into the document, so the import
+          // overlay would misdescribe what the drop does.
         } else {
           e.preventDefault()
           if (timer.value) {
@@ -181,6 +182,46 @@ const setupDragDropHandler = (): void => {
     },
     false
   )
+
+  // The import overlay is a passive visual layer (`pointer-events: none`), so
+  // every file drop lands on whatever is underneath and bubbles up here. Muya
+  // marks image drops inside the editor as handled; anything else opens through
+  // main's `mt::window::drop` handler, wherever in the window it was released.
+window.addEventListener(
+    'drop',
+    (e: DragEvent) => {
+      if (!e.dataTransfer || e.dataTransfer.types.indexOf('Files') < 0) return
+      // Muya inserts a single dropped image into the document and marks the
+      // event handled; every other file drop opens the file in a tab.
+      const files = Array.from(e.dataTransfer.files)
+      const isSingleImage = files.length === 1 && files[0]!.type.startsWith('image/')
+      const handledByEditor = isSingleImage && e.defaultPrevented
+      // Never let Chromium's default file handler navigate the window away.
+      e.preventDefault()
+      bus.emit('importDialog', false)
+      if (handledByEditor) return
+
+      const paths: string[] = []
+      for (const file of files) {
+        try {
+          const path = window.electron.webUtils.getPathForFile(file)
+          if (path) paths.push(path)
+        } catch {
+          // Virtual files (e.g. dragged from a browser page) have no on-disk path.
+        }
+      }
+      if (paths.length > 0) {
+        window.electron.ipcRenderer.send('mt::window::drop', paths)
+      }
+    },
+    false
+  )
+
+  // Leaving the window or cancelling the drag never produces a drop.
+  window.addEventListener('dragleave', (e: DragEvent) => {
+    if (e.relatedTarget === null) bus.emit('importDialog', false)
+  }, false)
+  window.addEventListener('dragend', () => bus.emit('importDialog', false), false)
 }
 onMounted(async () => {
   if (window.marktext?.initialState) {

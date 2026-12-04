@@ -101,6 +101,7 @@ test('In-document comment highlight, badge and bubble follow-up', async() => {
     for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowRight')
     await page.keyboard.up('Shift')
 
+    await page.locator('.annotation-mode-toggle').click()
     const addEntry = page.locator('.md-comment-add')
     await expect(addEntry).toBeVisible()
     await addEntry.click()

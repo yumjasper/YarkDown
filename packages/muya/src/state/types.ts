@@ -64,7 +64,7 @@ export interface IBlockQuoteState {
     name: 'block-quote';
     meta?: {
         style?: 'fenced';
-        conversationRole?: 'user' | 'assistant';
+        conversationRole?: 'question' | 'answer';
     };
     children: TState[];
 }

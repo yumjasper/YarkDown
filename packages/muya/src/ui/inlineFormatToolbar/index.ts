@@ -6,6 +6,7 @@ import type { IBaseOptions } from '../types';
 
 import type { FormatToolIcon, IColorSection, IColorSwatch } from './config';
 import Format from '../../block/base/format';
+import { getCursorReference } from '../../selection';
 import { isKeyboardEvent } from '../../utils';
 import { parseColorStyle } from '../../utils/colorSpan';
 import { h, patch } from '../../utils/snabbdom';
@@ -100,15 +101,36 @@ export class InlineFormatToolbar extends BaseFloat {
     /**
      * Listen to format picker events and keyboard shortcuts
      */
+    public enabled = true;
+
+    setEnabled(enabled: boolean) {
+        this.enabled = enabled;
+        this.hide();
+        if (this.floatBox)
+            this.floatBox.hidden = !enabled;
+        const selection = window.getSelection();
+        const block = this.muya.editor.activeContentBlock;
+        if (enabled && selection && !selection.isCollapsed && selection.rangeCount
+            && block instanceof Format && block.domNode?.contains(selection.anchorNode)
+            && block.domNode.contains(selection.focusNode)) {
+            this._block = block;
+            this._formats = block.getFormatsInRange().formats;
+            this.show(getCursorReference() ?? block.domNode);
+            this._render();
+        }
+    }
+
     override listen() {
         const { eventCenter, domNode, editor } = this.muya;
         super.listen();
 
         eventCenter.subscribe('muya-format-picker', ({ reference, block }) => {
-            if (reference) {
+            if (reference && this.enabled) {
                 this._block = block;
                 this._formats = block.getFormatsInRange().formats;
                 requestAnimationFrame(() => {
+                    if (!this.enabled)
+                        return;
                     this.show(reference);
                     this._render();
                 });

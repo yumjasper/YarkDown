@@ -41,6 +41,7 @@ export const useMarkdownCommentsStore = defineStore('markdownComments', () => {
   const feedback = ref('')
   const selection = ref<CommentSelection | null>(null)
   const visible = ref(false)
+  const annotationMode = ref(false)
   const activeThreadId = ref('')
   // Only a jump started from the document should reset the side panel's filter
   // and scroll the card into view; clicking a card there must keep the filter.
@@ -216,6 +217,7 @@ export const useMarkdownCommentsStore = defineStore('markdownComments', () => {
     feedback,
     selection,
     visible,
+    annotationMode,
     activeThreadId,
     hoveredThreadId,
     revealSeq,

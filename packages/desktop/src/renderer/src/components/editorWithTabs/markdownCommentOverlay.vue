@@ -108,7 +108,7 @@
       </div>
     </template>
     <button
-      v-if="selectionEntry"
+      v-if="store.annotationMode && selectionEntry"
       type="button"
       class="md-comment-add"
       :style="{ top: `${selectionEntry.top}px`, left: `${selectionEntry.left}px` }"
@@ -330,6 +330,10 @@ function readSelectionRange(): Range | null {
 }
 
 function updateSelectionEntry() {
+  if (!store.annotationMode) {
+    selectionEntry.value = null
+    return
+  }
   const root = rootRef.value
   const editorNode = store.editor?.domNode
   const range = readSelectionRange()
@@ -468,6 +472,8 @@ function onKeyDown(event: KeyboardEvent) {
 let scroller: HTMLElement | null = null
 const onScroll = () => schedule()
 const onSelectionChange = () => updateSelectionEntry()
+
+watch(() => store.annotationMode, updateSelectionEntry)
 
 watch(() => store.layoutVersion, () => {
   schedule()

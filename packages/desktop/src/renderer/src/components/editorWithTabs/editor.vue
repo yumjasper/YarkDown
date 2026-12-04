@@ -205,6 +205,9 @@ const preferencesStore = usePreferencesStore()
 const editorStore = useEditorStore()
 const projectStore = useProjectStore()
 const commentsStore = useMarkdownCommentsStore()
+watch(() => commentsStore.annotationMode, (enabled) => {
+  editor.value?.setSelectionToolbarEnabled(!enabled)
+})
 
 // Use storeToRefs to extract reactive properties from the stores
 const {
@@ -1588,7 +1591,7 @@ const handleEditParagraph = (type: unknown) => {
     return
   }
   if (type === 'ai-question' || type === 'ai-answer') {
-    editor.value?.insertAIConversation({ role: type === 'ai-question' ? 'user' : 'assistant' })
+    editor.value?.insertAIConversation({ role: type === 'ai-question' ? 'question' : 'answer' })
   } else if (type === 'ai-conversation') {
     editor.value?.insertAIConversation()
   } else if (type === 'table') {
@@ -2055,6 +2058,7 @@ if (currentFile.value) {
   // The new engine requires an explicit init() after construction (it builds
   // the document tree and instantiates the registered UI plugins).
 muya.init({ focus: editorStore.TAKE_OPEN_INTENT(currentFile.value?.pathname) !== false })
+  muya.setSelectionToolbarEnabled(!commentsStore.annotationMode)
   editor.value = muya
 commentsStore.attachEditor(muya)
   commentsStore.markdown = props.markdown ?? ''

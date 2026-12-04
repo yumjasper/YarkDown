@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { MarkdownToHtml } from '../markdownToHtml';
 
-const conversation = '::: user\n问题 **内容**\n:::\n\n::: assistant\n## 答案\n\n1. 第一项\n2. 第二项\n:::\n';
+const conversation = '::: question\n问题 **内容**\n:::\n\n::: answer\n## 答案\n\n1. 第一项\n2. 第二项\n:::\n';
 
 describe('aI conversation styled export', () => {
     it('includes shared conversation styling in the HTML consumed by PDF export', async () => {
@@ -14,7 +14,7 @@ describe('aI conversation styled export', () => {
         expect(html).toContain('mu-ai-message-assistant');
         expect(html).toContain('<strong>内容</strong>');
         expect(html).toContain('<ol>');
-        expect(html).not.toContain('::: assistant');
+        expect(html).not.toContain('::: answer');
     });
 
     it('preserves the conversation in a standalone exported HTML document', async () => {
