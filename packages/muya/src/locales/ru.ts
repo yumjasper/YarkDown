@@ -26,6 +26,7 @@ export const ru = {
         'Display Math': 'Блок формул',
         'HTML Block': 'HTML-блок',
         'Code Block': 'Блок кода',
+        'AI Conversation': 'AI Conversation',
         'Quote Block': 'Цитата',
         'Order List': 'Нумерованный список',
         'Bullet List': 'Маркированный список',

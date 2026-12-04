@@ -1,106 +1,12 @@
-import { BrowserWindow, Menu, ipcMain } from 'electron'
-import type { AppUpdater } from 'electron-updater'
+import { ipcMain, Menu } from 'electron'
 import { COMMANDS } from '../../commands'
 import type { CommandManager } from '../../commands'
 import { isOsx } from '../../config'
-
-let runningUpdate = false
-let win: BrowserWindow | null = null
-
-let updaterPromise: Promise<AppUpdater> | undefined
-
-const reportUpdateError = (error: unknown): void => {
-  runningUpdate = false
-  if (win && !win.isDestroyed()) {
-    win.webContents.send('mt::UPDATE_ERROR', error instanceof Error ? error.message : String(error))
-  }
-}
-
-const getUpdater = (): Promise<AppUpdater> => {
-  updaterPromise ??= import('electron-updater')
-    .then(({ autoUpdater }) => {
-      autoUpdater.autoDownload = false
-
-      autoUpdater.on('error', (error: Error) => {
-        runningUpdate = false
-        if (win && !win.isDestroyed()) {
-          // Preserve the JS behavior: it tolerated `null` here; the typed event
-          // shape doesn't, but the same defensive code below stays in place.
-          const err = error as Error | null
-          win.webContents.send(
-            'mt::UPDATE_ERROR',
-            err === null ? 'Error: unknown' : (err.message || err).toString()
-          )
-        }
-      })
-
-      autoUpdater.on('update-available', (_info) => {
-        if (win && !win.isDestroyed()) {
-          win.webContents.send(
-            'mt::UPDATE_AVAILABLE',
-            'Found an update, do you want download and install now?'
-          )
-        }
-        runningUpdate = false
-      })
-
-      autoUpdater.on('update-not-available', (_info) => {
-        if (win && !win.isDestroyed()) {
-          win.webContents.send('mt::UPDATE_NOT_AVAILABLE', 'Current version is up-to-date.')
-        }
-        runningUpdate = false
-      })
-
-      autoUpdater.on('update-downloaded', (_event) => {
-        // TODO: We should ask the user, so that the user can save all documents and
-        // not just force close the application.
-
-        if (win && !win.isDestroyed()) {
-          win.webContents.send(
-            'mt::UPDATE_DOWNLOADED',
-            'Update downloaded, application will be quit for update...'
-          )
-        }
-        setImmediate(() => autoUpdater.quitAndInstall())
-      })
-      return autoUpdater
-    })
-    .catch((error) => {
-      updaterPromise = undefined
-      throw error
-    })
-  return updaterPromise
-}
-
-ipcMain.on('mt::NEED_UPDATE', (_e, { needUpdate }: { needUpdate: boolean }) => {
-  if (needUpdate) {
-    void getUpdater()
-      .then((updater) => updater.downloadUpdate())
-      .catch(reportUpdateError)
-  } else {
-    runningUpdate = false
-  }
-})
-
-ipcMain.on('mt::check-for-update', (e) => {
-  const senderWin = BrowserWindow.fromWebContents(e.sender)
-  checkUpdates(senderWin)
-})
 
 // --------------------------------------------------------
 
 export const userSetting = (): void => {
   ipcMain.emit('app-create-settings-window')
-}
-
-export const checkUpdates = (browserWindow: BrowserWindow | null): void => {
-  if (!runningUpdate) {
-    runningUpdate = true
-    win = browserWindow
-    void getUpdater()
-      .then((updater) => updater.checkForUpdates())
-      .catch(reportUpdateError)
-  }
 }
 
 export const osxHide = (): void => {

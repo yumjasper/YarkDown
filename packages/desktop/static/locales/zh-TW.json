@@ -74,6 +74,9 @@
       "promoteHeading": "提升標題級別",
       "demoteHeading": "降低標題級別",
       "table": "表格",
+      "aiQuestion": "插入用户问题",
+      "aiAnswer": "插入 AI 回答",
+      "aiConversation": "插入 AI 對話",
       "codeFences": "程式碼圍欄",
       "quoteBlock": "引用區塊",
       "mathBlock": "數學區塊",
@@ -1146,5 +1149,23 @@
     "side": "显示位置",
     "left": "左侧",
     "right": "右侧"
+  },
+  "updater": {
+    "notAvailableTitle": "已是最新版本",
+    "notAvailable": "YarkText {version} 已是最新版本。",
+    "availableTitle": "發現新版本",
+    "available": "發現 YarkText {version}（{asset}）。現在要下載並安裝嗎？",
+    "assetMissing": "版本 {version} 沒有適用於目前平台的安裝檔。",
+    "checkFailed": "檢查更新失敗：{message}",
+    "downloadFailed": "下載更新失敗：{message}",
+    "downloadedTitle": "更新已下載",
+    "downloaded": "YarkText {version} 已下載完成。",
+    "installMessage": "安裝 YarkText {version}？",
+    "installDetail": "安裝檔已儲存至 {path}。安裝期間 YarkText 將關閉，以便取代相關檔案。",
+    "installNow": "立即安裝",
+    "installLater": "稍後",
+    "installFailed": "無法啟動安裝程式：{message}",
+    "errorTitle": "更新失敗",
+    "noPending": "請重新檢查更新後再安裝。"
   }
 }

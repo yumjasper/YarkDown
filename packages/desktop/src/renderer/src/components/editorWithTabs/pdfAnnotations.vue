@@ -97,7 +97,9 @@
         <label class="page-filter"><input
           v-model="currentPageOnly"
           type="checkbox"
-        >{{ label('只看当前页', 'Current page only') }}</label>
+        >{{
+          label('只看当前页', 'Current page only')
+        }}</label>
         <p
           v-if="scanningAnnotations"
           role="status"
@@ -159,6 +161,41 @@
             :disabled="!editable || !selected.editable"
             :aria-label="label('修改批注颜色', 'Edit annotation color')"
           ></label>
+          <label>{{ label('线宽', 'Line width')
+          }}<input
+            v-model.number="editWidth"
+            type="number"
+            min="0.1"
+            max="50"
+            step="0.1"
+            :disabled="!editable || !selected.editable"
+            :aria-label="label('批注线宽', 'Annotation line width')"
+          ></label>
+          <label>{{ label('不透明度', 'Opacity')
+          }}<input
+            v-model.number="editOpacity"
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            :disabled="!editable || !selected.editable"
+            :aria-label="label('批注不透明度', 'Annotation opacity')"
+          ></label>
+          <button
+            type="button"
+            :disabled="!editable || !selected.editable"
+            @click="enterAnnotationEdit()"
+          >
+            {{ label('编辑位置与大小', 'Edit position and size') }}
+          </button>
+          <p v-if="editingAnnotation">
+            {{
+              label(
+                '拖动批注移动，拖动边角调整大小。点击页面空白处或按 Esc 完成。',
+                'Drag to move; drag a handle to resize. Click outside or press Esc to finish.'
+              )
+            }}
+          </p>
           <button
             type="submit"
             :class="{ applied: !!feedback }"
@@ -242,10 +279,11 @@
         :disabled="!editable || !selected.editable"
         @click="editNote"
       >
-        <pdf-icon name="Text" />{{ label('编辑评论', 'Edit comment') }}
+        <pdf-icon name="Text" />{{ label('编辑批注', 'Edit annotation') }}
       </button>
       <details>
-        <summary>{{ label('修改笔记颜色', 'Change annotation color') }}</summary><div class="context-colors">
+        <summary>{{ label('修改笔记颜色', 'Change annotation color') }}</summary>
+        <div class="context-colors">
           <button
             v-for="swatch in palette"
             :key="swatch"
@@ -271,20 +309,13 @@
       <button
         role="menuitem"
         :disabled="!editable || !selected.editable"
-        @click="duplicateNote"
-      >
-        <pdf-icon name="copy" />{{ label('复制批注', 'Duplicate annotation') }}
-      </button>
-      <button
-        role="menuitem"
-        :disabled="!editable || !selected.editable"
         @click="deleteNote"
       >
         <pdf-icon name="trash" />{{ label('删除批注', 'Delete annotation') }}
       </button>
     </div>
     <div
-      v-if="selected?.kind === 'FreeText' && captionPosition && editable"
+      v-if="selected?.kind === 'FreeText' && editingAnnotation && captionPosition && editable"
       class="pdf-caption-editor"
       :style="{ left: `${captionPosition.x}px`, top: `${captionPosition.y}px` }"
     >
@@ -356,7 +387,12 @@ import PdfIcon from './pdfIcon.vue'
 import PdfAnnotationToolbar from './pdfAnnotationToolbar.vue'
 import { PdfAnnotationHistory } from '@/util/pdfAnnotationHistory'
 import { PdfAnnotationOverlay } from '@/util/pdfAnnotationOverlay'
-import { movePdfAnnotation } from '@/util/pdfAnnotationMove'
+import {
+  movePdfAnnotation,
+  resizePdfAnnotation,
+  annotationResizeRect,
+  pdfAnnotationViewportRect
+} from '@/util/pdfAnnotationMove'
 import { markerPalette, updateMarkerPalette, boundedMarkerPresets } from '@/util/pdfMarkerPresets'
 import { pdfSelectionText } from '@/util/pdfSelectionText'
 
@@ -372,7 +408,13 @@ const props = defineProps<{
   restriction: string
   page?: number
 }>()
-const emit = defineEmits<{ discard: []; tool: [value: Tool]; translate: [text: string] }>()
+const emit = defineEmits<{
+  discard: []
+  tool: [value: Tool]
+  translate: [text: string]
+  navigate: []
+  layout: []
+}>()
 const store = useEditorStore()
 const { locale } = useI18n()
 const label = (zh: string, en: string) => (locale.value.startsWith('zh') ? zh : en)
@@ -381,6 +423,10 @@ const color = ref(localStorage.getItem('pdf-marker-color') || '#fff100')
 const author = ref(localStorage.getItem('pdf-annotation-author') || 'YarkText')
 const sidebar = ref(false)
 const selectedId = ref('')
+const editingAnnotation = ref(false)
+let pendingRevealId = ''
+const editWidth = ref(1.5)
+const editOpacity = ref(1)
 const editText = ref('')
 const editAuthor = ref('')
 const editColor = ref('#f6c344')
@@ -389,7 +435,9 @@ const editFontSize = ref(14),
 let storedPresets: unknown = {}
 try {
   storedPresets = JSON.parse(localStorage.getItem('pdf-marker-presets') || '{}')
-} catch { /* Invalid local preferences use the defaults. */ }
+} catch {
+  /* Invalid local preferences use the defaults. */
+}
 const palette = ref(markerPalette(storedPresets, color.value))
 const markerPresets = ref(boundedMarkerPresets(palette.value, storedPresets))
 const markerWidth = ref(14),
@@ -411,8 +459,14 @@ const editable = computed(
 )
 const history = new PdfAnnotationHistory()
 const historyVersion = ref(0)
-const canUndo = computed(() => { void historyVersion.value; return history.canUndo })
-const canRedo = computed(() => { void historyVersion.value; return history.canRedo })
+const canUndo = computed(() => {
+  void historyVersion.value
+  return history.canUndo
+})
+const canRedo = computed(() => {
+  void historyVersion.value
+  return history.canRedo
+})
 const toolNames: Array<[Tool, string, string]> = [
   ['Select', '选择', 'Select'],
   ['Hand', '拖拽阅读', 'Hand tool'],
@@ -436,7 +490,15 @@ const visibleAnnotations = computed<ListedAnnotation[]>(() => {
 })
 const annotationQuery = ref('')
 const currentPageOnly = ref(false)
-const filteredAnnotations = computed(() => visibleAnnotations.value.filter(item => (!currentPageOnly.value || item.page === props.page) && `${item.text} ${item.author} ${kindLabel(item.kind)}`.toLowerCase().includes(annotationQuery.value.toLowerCase())))
+const filteredAnnotations = computed(() =>
+  visibleAnnotations.value.filter(
+    (item) =>
+      (!currentPageOnly.value || item.page === props.page) &&
+      `${item.text} ${item.author} ${kindLabel(item.kind)}`
+        .toLowerCase()
+        .includes(annotationQuery.value.toLowerCase())
+  )
+)
 const selected = computed(() =>
   visibleAnnotations.value.find((item) => item.id === selectedId.value)
 )
@@ -464,7 +526,9 @@ const save = async (copy: boolean) => {
   saving.value = true
   try {
     const success = await store.SAVE_PDF(props.file, copy)
-    feedback.value = success ? label('批注已保存到 PDF。', 'Annotations saved to PDF.') : label('尚未保存，批注草稿已保留。', 'Not saved. Annotation drafts are retained.')
+    feedback.value = success
+      ? label('批注已保存到 PDF。', 'Annotations saved to PDF.')
+      : label('尚未保存，批注草稿已保留。', 'Not saved. Annotation drafts are retained.')
     feedbackVersion.value++
   } finally {
     saving.value = false
@@ -479,9 +543,10 @@ const discard = async () => {
   historyVersion.value++
   emit('discard')
 }
-const select = (item: ListedAnnotation) => {
+const select = (item: ListedAnnotation, reveal = true) => {
   if (selected.value?.editable && !applyEdit()) return
-  item = visibleAnnotations.value.find(value => value.id === item.id) || item
+  item = visibleAnnotations.value.find((value) => value.id === item.id) || item
+  const keepEditing = editingAnnotation.value && selectedId.value === item.id
   feedback.value = ''
   selectedId.value = item.id
   editText.value = item.text
@@ -489,14 +554,79 @@ const select = (item: ListedAnnotation) => {
   editColor.value = item.color
   editFontSize.value = item.fontSize || 14
   editSpacing.value = item.letterSpacing || 0
+  editWidth.value = item.width
+  editOpacity.value = item.opacity
+  editingAnnotation.value = keepEditing
   sidebar.value = true
-  if (props.page !== item.page) props.viewer?.scrollPageIntoView({ pageNumber: item.page })
+  if (reveal) {
+    pendingRevealId = item.id
+    emit('navigate')
+    void nextTick(() => revealAnnotation(item))
+  }
   annotationQuery.value = ''
   if (currentPageOnly.value && props.page !== item.page) currentPageOnly.value = false
   void nextTick(() => {
     const entries = document.querySelectorAll<HTMLElement>('.pdf-annotation-item[data-comment-id]')
-    for (const entry of entries) if (entry.dataset.commentId === item.id) entry.scrollIntoView({ block: 'nearest' })
+    for (const entry of entries)
+      if (entry.dataset.commentId === item.id) entry.scrollIntoView({ block: 'nearest' })
   })
+}
+const revealAnnotation = (item: PdfAnnotation) => {
+  const viewer = props.viewer
+  if (!viewer) return
+  const view = viewer.getPageView(item.page - 1)
+  if (!view) return
+  const rect = pdfAnnotationViewportRect(item.rect, view.viewport.transform)
+  const box = view.div.getBoundingClientRect()
+  const bounds = viewer.container.getBoundingClientRect()
+  const left = box.left + Math.min(rect[0], rect[2])
+  const right = box.left + Math.max(rect[0], rect[2])
+  const top = box.top + Math.min(rect[1], rect[3])
+  const bottom = box.top + Math.max(rect[1], rect[3])
+  if (
+    left >= bounds.left + 16 &&
+    right <= bounds.right - 16 &&
+    top >= bounds.top + 16 &&
+    bottom <= bounds.bottom - 16
+  )
+    return
+  viewer.scrollPageIntoView({
+    pageNumber: item.page,
+    destArray: [null, { name: 'XYZ' }, item.rect[0], item.rect[3], null],
+    ignoreDestinationZoom: true
+  })
+  const focus = () => {
+    const page = viewer.getPageView(item.page - 1)
+    if (!page) return
+    const points = pdfAnnotationViewportRect(item.rect, page.viewport.transform)
+    const pageBox = page.div.getBoundingClientRect()
+    const viewportBox = viewer.container.getBoundingClientRect()
+    viewer.container.scrollBy({
+      left: pageBox.left + (points[0] + points[2]) / 2 - (viewportBox.left + viewportBox.width / 2),
+      top: pageBox.top + (points[1] + points[3]) / 2 - (viewportBox.top + viewportBox.height / 2),
+      behavior: 'instant'
+    })
+    viewer.update()
+    scheduleRender()
+  }
+  requestAnimationFrame(focus)
+}
+const enterAnnotationEdit = (item = selected.value, reveal = true) => {
+  if (!item || !editable.value || !item.editable) return
+  select(item, reveal)
+  if (selectedId.value !== item.id) return
+  tool.value = 'Select'
+  emit('tool', 'Select')
+  editingAnnotation.value = true
+  scheduleRender()
+}
+const exitAnnotationEdit = () => {
+  if (selected.value?.editable && !applyEdit()) return
+  cancelGesture()
+  editingAnnotation.value = false
+  selectedId.value = ''
+  contextMenu.value = undefined
+  scheduleRender()
 }
 const captionAppearance = (item: PdfAnnotation) => {
   const w = item.rect[2] - item.rect[0]
@@ -542,6 +672,8 @@ const applyEdit = () => {
     selected.value.text === editText.value &&
     selected.value.author === editAuthor.value &&
     selected.value.color === editColor.value &&
+    selected.value.width === editWidth.value &&
+    selected.value.opacity === editOpacity.value &&
     (selected.value.fontSize || 14) === editFontSize.value &&
     (selected.value.letterSpacing || 0) === editSpacing.value
   )
@@ -551,6 +683,8 @@ const applyEdit = () => {
     text: editText.value,
     author: editAuthor.value,
     color: editColor.value,
+    width: Math.min(50, Math.max(0.1, editWidth.value || 1.5)),
+    opacity: Math.min(1, Math.max(0, editOpacity.value)),
     fontSize: Math.min(72, Math.max(8, editFontSize.value || 14)),
     letterSpacing: Math.min(12, Math.max(0, editSpacing.value || 0)),
     modified: new Date().toISOString()
@@ -574,10 +708,15 @@ const applyEdit = () => {
 }
 const applyChanges = () => {
   if (!applyEdit()) return
-  feedback.value = label('修改已应用到批注草稿；点击保存或按 Ctrl+S 写入 PDF。', 'Changes applied to the draft. Save or press Ctrl+S to write them to the PDF.')
+  feedback.value = label(
+    '修改已应用到批注草稿；点击保存或按 Ctrl+S 写入 PDF。',
+    'Changes applied to the draft. Save or press Ctrl+S to write them to the PDF.'
+  )
   feedbackVersion.value++
 }
-watch([editText, editAuthor, editColor, editFontSize, editSpacing], () => { feedback.value = '' })
+watch([editText, editAuthor, editColor, editFontSize, editSpacing, editWidth, editOpacity], () => {
+  feedback.value = ''
+})
 const removeSelected = () => {
   const item = selected.value
   if (!item || !editable.value || !item.editable) return
@@ -587,7 +726,7 @@ const removeSelected = () => {
   commit(remaining)
   selectedId.value = ''
 }
-const closeCaption = () => { applyEdit(); selectedId.value = '' }
+const closeCaption = exitAnnotationEdit
 const create = (
   kind: PdfAnnotationKind,
   page: number,
@@ -609,8 +748,15 @@ const create = (
 const add = (items: PdfAnnotation[]) => {
   if (!items.length) return
   commit([...drafts.value, ...items])
-  if (['Text', 'FreeText'].includes(items[0].kind)) select({ ...items[0], editable: true })
-  else { selectedId.value = ''; feedback.value = label('已添加批注，可撤销或保存。', 'Annotation added. Undo or save is available.') }
+  if (['Text', 'FreeText'].includes(items[0].kind))
+    enterAnnotationEdit({ ...items[0], editable: true }, false)
+  else {
+    selectedId.value = ''
+    feedback.value = label(
+      '已添加批注，可撤销或保存。',
+      'Annotation added. Undo or save is available.'
+    )
+  }
 }
 const pageGeometry = (element: Element) => {
   const pageElement = element.closest<HTMLElement>('.page[data-page-number]')
@@ -621,7 +767,11 @@ const pageGeometry = (element: Element) => {
     ? {
         pageElement,
         pageNumber,
-        viewport: view.pdfPage?.getViewport({ scale: view.viewport.scale, rotation: view.viewport.rotation }) || view.viewport,
+        viewport:
+          view.pdfPage?.getViewport({
+            scale: view.viewport.scale,
+            rotation: view.viewport.rotation
+          }) || view.viewport,
         bounds: surface.getBoundingClientRect(),
         surface
       }
@@ -700,40 +850,74 @@ const chooseTool = (value: Tool) => {
   applyEdit()
   cancelGesture()
   stopPanning()
+  editingAnnotation.value = false
   tool.value = value
   emit('tool', value)
-  if (value === 'Hand') { window.getSelection()?.removeAllRanges(); hideSelectionMenu() }
+  if (value === 'Hand') {
+    window.getSelection()?.removeAllRanges()
+    hideSelectionMenu()
+  }
   if (['Highlight', 'Underline', 'StrikeOut'].includes(value))
     markSelection(value as PdfAnnotationKind)
 }
-const addPageAppearance = (page: number, rect: PdfAnnotation['rect'], appearance: string, text: string, asContent: boolean) => {
+const addPageAppearance = (
+  page: number,
+  rect: PdfAnnotation['rect'],
+  appearance: string,
+  text: string,
+  asContent: boolean
+) => {
   if (!editable.value) return
   add([create('FreeText', page, rect, { appearance, text, color: '#1f2937', asContent })])
   selectedId.value = ''
   chooseTool('Select')
 }
-defineExpose({ chooseTool, addPageAppearance, tool })
-const toggleTool = (value: Tool) => chooseTool(tool.value === value && value !== 'Select' ? 'Select' : value)
+defineExpose({
+  chooseTool,
+  addPageAppearance,
+  tool,
+  enterAnnotationEdit,
+  exitAnnotationEdit,
+  removeSelected,
+  revealPendingAnnotation: () => {
+    if (pendingRevealId === selectedId.value && selected.value) revealAnnotation(selected.value)
+    pendingRevealId = ''
+  },
+  toggleComments: () => {
+    sidebar.value = !sidebar.value
+  }
+})
+const toggleTool = (value: Tool) =>
+  chooseTool(tool.value === value && value !== 'Select' ? 'Select' : value)
 const useMarker = (swatch: string) => {
   const active = tool.value === 'Highlight' && color.value.toLowerCase() === swatch.toLowerCase()
   color.value = swatch
   chooseTool(active ? 'Select' : 'Highlight')
 }
-watch(color, value => {
-  if (!/^#[a-f\d]{6}$/i.test(value)) return
-  localStorage.setItem('pdf-marker-color', value)
-  palette.value = updateMarkerPalette(palette.value, value)
-  markerPresets.value = boundedMarkerPresets(palette.value, markerPresets.value)
-  const preset = markerPresets.value[value]
-  markerWidth.value = typeof preset?.width === 'number' ? Math.max(4, Math.min(30, preset.width)) : 14
-  textOnly.value = preset?.textOnly !== false
-  markerPresets.value[value] = { width: markerWidth.value, textOnly: textOnly.value }
-  localStorage.setItem('pdf-marker-presets', JSON.stringify(markerPresets.value))
-}, { immediate: true })
-watch([markerWidth, textOnly], () => {
-  markerPresets.value[color.value] = { width: markerWidth.value, textOnly: textOnly.value }
-  localStorage.setItem('pdf-marker-presets', JSON.stringify(markerPresets.value))
-}, { flush: 'sync' })
+watch(
+  color,
+  (value) => {
+    if (!/^#[a-f\d]{6}$/i.test(value)) return
+    localStorage.setItem('pdf-marker-color', value)
+    palette.value = updateMarkerPalette(palette.value, value)
+    markerPresets.value = boundedMarkerPresets(palette.value, markerPresets.value)
+    const preset = markerPresets.value[value]
+    markerWidth.value =
+      typeof preset?.width === 'number' ? Math.max(4, Math.min(30, preset.width)) : 14
+    textOnly.value = preset?.textOnly !== false
+    markerPresets.value[value] = { width: markerWidth.value, textOnly: textOnly.value }
+    localStorage.setItem('pdf-marker-presets', JSON.stringify(markerPresets.value))
+  },
+  { immediate: true }
+)
+watch(
+  [markerWidth, textOnly],
+  () => {
+    markerPresets.value[color.value] = { width: markerWidth.value, textOnly: textOnly.value }
+    localStorage.setItem('pdf-marker-presets', JSON.stringify(markerPresets.value))
+  },
+  { flush: 'sync' }
+)
 const hideSelectionMenu = () => {
   selectionMenu.value = undefined
   selectedRange = undefined
@@ -767,10 +951,14 @@ const updateSelectionMenu = () => {
 }
 const copySelectedText = (event: ClipboardEvent) => {
   const selection = window.getSelection()
-  if (!selection?.rangeCount || selection.isCollapsed ||
+  if (
+    !selection?.rangeCount ||
+    selection.isCollapsed ||
     !props.viewer?.container.contains(selection.anchorNode) ||
     !props.viewer.container.contains(selection.focusNode) ||
-    !(selection.anchorNode?.parentElement?.closest('.textLayer'))) return
+    !selection.anchorNode?.parentElement?.closest('.textLayer')
+  )
+    return
   const text = pdfSelectionText(selection.getRangeAt(0), props.viewer.container)
   if (!text || !event.clipboardData) return
   event.preventDefault()
@@ -782,7 +970,10 @@ const copySelection = () => {
   hideSelectionMenu()
 }
 const searchSelection = () => {
-  bus.emit('pdf-search-selection', { id: props.file.id, text: pdfSelectionText(selectedRange, props.viewer?.container) })
+  bus.emit('pdf-search-selection', {
+    id: props.file.id,
+    text: pdfSelectionText(selectedRange, props.viewer?.container)
+  })
   hideSelectionMenu()
 }
 const translateSelection = () => {
@@ -795,13 +986,10 @@ const commentSelection = () => {
   void nextTick(() => commentInput.value?.focus())
 }
 const dismissMenu = (event: PointerEvent | KeyboardEvent) => {
-  if (!(event.target as Element)?.closest?.('.pdf-annotation-context-menu')) contextMenu.value = undefined
+  if (!(event.target as Element)?.closest?.('.pdf-annotation-context-menu'))
+    contextMenu.value = undefined
   if (event instanceof KeyboardEvent) {
-    if (event.key === 'Escape') {
-      cancelGesture()
-      hideSelectionMenu()
-      selectedId.value = ''
-    }
+    if (event.key === 'Escape' && annotationDrag) cancelGesture()
     return
   }
   if (!(event.target as Element).closest('.pdf-selection-menu')) hideSelectionMenu()
@@ -816,7 +1004,11 @@ let drawing:
   | undefined
 const drawingAnnotation = (current: NonNullable<typeof drawing>) => {
   if (current.kind === 'Ink')
-    return create('Ink', current.geometry.pageNumber, boundsOf(current.points, 2), { inkList: [current.points], color: color.value, width: 2 })
+    return create('Ink', current.geometry.pageNumber, boundsOf(current.points, 2), {
+      inkList: [current.points],
+      color: color.value,
+      width: 2
+    })
   if (current.kind === 'Square')
     return create('Square', current.geometry.pageNumber, boundsOf(current.points, 2))
   const quads: number[] = []
@@ -847,13 +1039,19 @@ let annotationDrag:
       pointerId: number
       container: HTMLElement
       resize: boolean
+      handle?: string
       moved: boolean
     }
   | undefined
 let dragFrame = 0
-const startAnnotationDrag = (event: PointerEvent, item: ListedAnnotation, resize = false) => {
+const startAnnotationDrag = (
+  event: PointerEvent,
+  item: ListedAnnotation,
+  resize = false,
+  handle?: string
+) => {
   if (event.button !== 0 || !editable.value || !item.editable || !props.viewer) return
-  if (selectedId.value !== item.id) select(item)
+  if (selectedId.value !== item.id) select(item, false)
   if (selectedId.value !== item.id || !applyEdit()) return
   const current = selected.value
   if (!current) return
@@ -868,11 +1066,18 @@ const startAnnotationDrag = (event: PointerEvent, item: ListedAnnotation, resize
   hideSelectionMenu()
   selecting = false
   annotationDrag = {
-    item: copy, geometry, x: event.clientX, y: event.clientY,
-    clientX: event.clientX, clientY: event.clientY,
-    pointerId: event.pointerId, container: props.viewer.container, resize, moved: false
+    item: copy,
+    geometry,
+    x: event.clientX,
+    y: event.clientY,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    pointerId: event.pointerId,
+    container: props.viewer.container,
+    resize,
+    handle,
+    moved: false
   }
-  props.viewer.container.setPointerCapture(event.pointerId)
 }
 const startCaptionDrag = (event: PointerEvent, resize: boolean) => {
   if (selected.value) startAnnotationDrag(event, selected.value, resize)
@@ -886,13 +1091,38 @@ const previewAnnotationDrag = () => {
   const drag = annotationDrag
   if (!drag?.moved) return
   const [dx, dy] = dragDelta(drag)
-  const width = drag.resize ? Math.min(1000, Math.max(60, drag.item.rect[2] - drag.item.rect[0] + dx)) : undefined
-  overlay.preview(drag.item, drag.resize ? 0 : dx, drag.resize ? 0 : dy, width)
+  const width = drag.resize
+    ? Math.min(1000, Math.max(60, drag.item.rect[2] - drag.item.rect[0] + dx))
+    : undefined
+  if (drag.handle)
+    overlay.previewRect(
+      drag.item,
+      annotationResizeRect(drag.item.rect, dx, dy, drag.handle, drag.geometry.viewport.viewBox)
+    )
+  else overlay.preview(drag.item, drag.resize ? 0 : dx, drag.resize ? 0 : dy, width)
   if (drag.item.kind === 'FreeText' && captionPosition.value && !drag.resize) {
-    const [left, upper] = drag.geometry.viewport.convertToViewportPoint(drag.item.rect[0] + dx, drag.item.rect[3] + dy)
+    const [left, upper] = drag.geometry.viewport.convertToViewportPoint(
+      drag.item.rect[0] + dx,
+      drag.item.rect[3] + dy
+    )
     captionPosition.value = {
-      x: Math.max(8, Math.min(window.innerWidth - 340, drag.geometry.bounds.left + left * drag.geometry.bounds.width / drag.geometry.viewport.width)),
-      y: Math.max(8, Math.min(window.innerHeight - 150, drag.geometry.bounds.top + upper * drag.geometry.bounds.height / drag.geometry.viewport.height - 70))
+      x: Math.max(
+        8,
+        Math.min(
+          window.innerWidth - 340,
+          drag.geometry.bounds.left +
+            (left * drag.geometry.bounds.width) / drag.geometry.viewport.width
+        )
+      ),
+      y: Math.max(
+        8,
+        Math.min(
+          window.innerHeight - 150,
+          drag.geometry.bounds.top +
+            (upper * drag.geometry.bounds.height) / drag.geometry.viewport.height -
+            70
+        )
+      )
     }
   }
 }
@@ -905,37 +1135,64 @@ const finishAnnotationDrag = (event: PointerEvent) => {
   cancelAnimationFrame(dragFrame)
   dragFrame = 0
   overlay.resetPreview()
-  if (drag.container.hasPointerCapture(drag.pointerId)) drag.container.releasePointerCapture(drag.pointerId)
+  if (drag.container.hasPointerCapture(drag.pointerId))
+    drag.container.releasePointerCapture(drag.pointerId)
   if (drag.moved) {
     const [dx, dy] = dragDelta(drag)
-    const item = movePdfAnnotation(drag.item, drag.resize ? 0 : dx, drag.resize ? 0 : dy)
-    if (drag.resize) {
+    const [left, bottom, right, top] = drag.geometry.viewport.viewBox
+    const moveX = Math.min(right - drag.item.rect[2], Math.max(left - drag.item.rect[0], dx))
+    const moveY = Math.min(top - drag.item.rect[3], Math.max(bottom - drag.item.rect[1], dy))
+    const item = drag.handle
+      ? resizePdfAnnotation(
+          drag.item,
+          annotationResizeRect(drag.item.rect, dx, dy, drag.handle, drag.geometry.viewport.viewBox)
+        )
+      : movePdfAnnotation(drag.item, drag.resize ? 0 : moveX, drag.resize ? 0 : moveY)
+    if (drag.resize && !drag.handle) {
       item.rect[2] = Math.min(item.rect[0] + 1000, Math.max(item.rect[0] + 60, item.rect[2] + dx))
       captionAppearance(item)
     }
+    if (item.kind === 'FreeText' && drag.handle) captionAppearance(item)
     item.modified = new Date().toISOString()
-    commit([...drafts.value.filter(draft => draft.id !== item.id), item])
+    commit([...drafts.value.filter((draft) => draft.id !== item.id), item])
   }
   scheduleRender()
   return true
 }
 const pointerDown = (event: PointerEvent) => {
-  if (event.button !== 0 || (event.target as Element).closest('.pdf-edit-block, input, textarea, select, button, a')) return
+  if (
+    event.button !== 0 ||
+    (event.target as Element).closest('.pdf-edit-block, input, textarea, select, button, a')
+  )
+    return
   if (tool.value === 'Hand' && event.button === 0 && props.viewer) {
     event.preventDefault()
     event.stopPropagation()
     hideSelectionMenu()
     const container = props.viewer.container
-    panning.value = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: container.scrollLeft, top: container.scrollTop }
+    panning.value = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: container.scrollLeft,
+      top: container.scrollTop
+    }
     container.setPointerCapture(event.pointerId)
     return
   }
-  const annotationId = (event.target as Element).closest('[data-annotation-id]')?.getAttribute('data-annotation-id')
+  const annotationId = (event.target as Element)
+    .closest('[data-annotation-id]')
+    ?.getAttribute('data-annotation-id')
   if (annotationId && tool.value !== 'Erase') {
-    const item = visibleAnnotations.value.find(item => item.id === annotationId)
-    if (item && tool.value === 'Select') startAnnotationDrag(event, item)
+    const item = visibleAnnotations.value.find((item) => item.id === annotationId)
+    const handle = (event.target as Element)
+      .closest('[data-resize-handle]')
+      ?.getAttribute('data-resize-handle')
+    if (item && tool.value === 'Select')
+      startAnnotationDrag(event, item, !!handle, handle || undefined)
     return
   }
+  if (editingAnnotation.value) exitAnnotationEdit()
   selecting = tool.value === 'Select'
   if (tool.value === 'Erase' && editable.value) {
     const id = (event.target as Element)
@@ -994,16 +1251,25 @@ const pointerMove = (event: PointerEvent) => {
     drag.clientY = event.clientY
     if (!drag.moved && Math.hypot(drag.clientX - drag.x, drag.clientY - drag.y) < 3) return
     if (!drag.moved) {
+      // Capturing before the drag threshold retargets click and dblclick to the container.
+      drag.container.setPointerCapture(event.pointerId)
       drag.moved = true
       renderDrafts()
     }
-    if (!dragFrame) dragFrame = requestAnimationFrame(() => { dragFrame = 0; previewAnnotationDrag() })
+    if (!dragFrame)
+      dragFrame = requestAnimationFrame(() => {
+        dragFrame = 0
+        previewAnnotationDrag()
+      })
     return
   }
   const pan = panning.value
   if (pan && event.pointerId === pan.pointerId && props.viewer) {
     event.preventDefault()
-    props.viewer.container.scrollTo(pan.left + pan.x - event.clientX, pan.top + pan.y - event.clientY)
+    props.viewer.container.scrollTo(
+      pan.left + pan.x - event.clientX,
+      pan.top + pan.y - event.clientY
+    )
     return
   }
   if (!drawing || event.pointerId !== drawing.pointerId) return
@@ -1014,7 +1280,10 @@ const pointerMove = (event: PointerEvent) => {
 }
 const pointerUp = (event: PointerEvent) => {
   if (finishAnnotationDrag(event)) return
-  if (panning.value?.pointerId === event.pointerId) { stopPanning(); return }
+  if (panning.value?.pointerId === event.pointerId) {
+    stopPanning()
+    return
+  }
   selecting = false
   if (drawing && drawing.pointerId === event.pointerId) {
     const current = drawing
@@ -1024,13 +1293,16 @@ const pointerUp = (event: PointerEvent) => {
     scheduleRender()
   } else if (['Highlight', 'Underline', 'StrikeOut'].includes(tool.value)) {
     const selectedTool = tool.value as PdfAnnotationKind
-    requestAnimationFrame(() => { if (tool.value === selectedTool) markSelection(selectedTool) })
+    requestAnimationFrame(() => {
+      if (tool.value === selectedTool) markSelection(selectedTool)
+    })
   } else updateSelectionMenu()
 }
 const panning = ref<{ pointerId: number; x: number; y: number; left: number; top: number }>()
 const stopPanning = () => {
   const container = props.viewer?.container
-  if (panning.value && container?.hasPointerCapture(panning.value.pointerId)) container.releasePointerCapture(panning.value.pointerId)
+  if (panning.value && container?.hasPointerCapture(panning.value.pointerId))
+    container.releasePointerCapture(panning.value.pointerId)
   panning.value = undefined
 }
 const hiddenOriginals = new Map<string, { page: number; previous?: object }>()
@@ -1040,6 +1312,8 @@ const syncOriginalVisibility = () => {
   const replaced = new Map(
     drafts.value.filter((item) => item.sourceId).map((item) => [item.sourceId!, item.page])
   )
+  if (editingAnnotation.value && selected.value?.sourceId)
+    replaced.set(selected.value.sourceId, selected.value.page)
   const affected = new Set<number>()
   for (const [id, entry] of hiddenOriginals) {
     if (replaced.has(id)) continue
@@ -1059,36 +1333,90 @@ const syncOriginalVisibility = () => {
   for (const page of affected) props.viewer.getPageView(page - 1)?.update({})
   if (affected.size) props.viewer.update()
 }
-const overlay = new PdfAnnotationOverlay(item => select({ ...item, editable: true }), (event, item) => openAnnotationMenu(event, { ...item, editable: true }))
+const overlay = new PdfAnnotationOverlay(
+  (item) => select({ ...item, editable: true }, false),
+  (event, item) => openAnnotationMenu(event, { ...item, editable: true }),
+  (item) => enterAnnotationEdit({ ...item, editable: true }, false)
+)
 let renderFrame = 0
 const scheduleRender = () => {
   if (renderFrame) return
-  renderFrame = requestAnimationFrame(() => { renderFrame = 0; renderDrafts() })
+  renderFrame = requestAnimationFrame(() => {
+    renderFrame = 0
+    renderDrafts()
+  })
 }
 const renderDrafts = () => {
   const viewer = props.viewer
   if (!viewer) return
   captionPosition.value = undefined
   const bounds = viewer.container.getBoundingClientRect()
-  const surfaces = Array.from(viewer.container.querySelectorAll<HTMLElement>('.page[data-page-number]'))
-    .filter(page => { const box = page.getBoundingClientRect(); return box.bottom >= bounds.top - 150 && box.top <= bounds.bottom + 150 })
-    .map(page => pageGeometry(page)).filter((geometry): geometry is NonNullable<ReturnType<typeof pageGeometry>> => !!geometry)
-  const items = drafts.value.filter(item => !item.deleted)
-  if (annotationDrag?.moved && !items.some(item => item.id === annotationDrag?.item.id)) items.push(annotationDrag.item)
+  const surfaces = Array.from(
+    viewer.container.querySelectorAll<HTMLElement>('.page[data-page-number]')
+  )
+    .filter((page) => {
+      const box = page.getBoundingClientRect()
+      return box.bottom >= bounds.top - 150 && box.top <= bounds.bottom + 150
+    })
+    .map((page) => pageGeometry(page))
+    .filter((geometry): geometry is NonNullable<ReturnType<typeof pageGeometry>> => !!geometry)
+  const items = drafts.value.filter((item) => !item.deleted)
+  if (
+    editingAnnotation.value &&
+    selected.value &&
+    !items.some((item) => item.id === selected.value?.id)
+  )
+    items.push(selected.value)
+  if (annotationDrag?.moved && !items.some((item) => item.id === annotationDrag?.item.id))
+    items.push(annotationDrag.item)
   if (drawing && drawing.points.length >= 4) items.push(drawingAnnotation(drawing))
-  overlay.render(surfaces.map(geometry => ({ page: geometry.pageElement, surface: geometry.surface, number: geometry.pageNumber, viewport: geometry.viewport })), items, tool.value !== 'Hand' && !drawing, selectedId.value)
+  overlay.render(
+    surfaces.map((geometry) => ({
+      page: geometry.pageElement,
+      surface: geometry.surface,
+      number: geometry.pageNumber,
+      viewport: geometry.viewport
+    })),
+    items,
+    tool.value !== 'Hand' && !drawing,
+    selectedId.value,
+    editingAnnotation.value
+  )
   for (const geometry of surfaces) {
-    if (selected.value?.kind === 'FreeText' && selected.value.page === geometry.pageNumber) {
+    if (
+      selected.value?.kind === 'FreeText' &&
+      editingAnnotation.value &&
+      selected.value.page === geometry.pageNumber
+    ) {
       const [x, , , top] = selected.value.rect
       const [left, upper] = geometry.viewport.convertToViewportPoint(x, top)
       captionPosition.value = {
-        x: Math.max(8, Math.min(window.innerWidth - 340, geometry.bounds.left + left * geometry.bounds.width / geometry.viewport.width)),
-        y: Math.max(8, Math.min(window.innerHeight - 150, geometry.bounds.top + upper * geometry.bounds.height / geometry.viewport.height - 70))
+        x: Math.max(
+          8,
+          Math.min(
+            window.innerWidth - 340,
+            geometry.bounds.left + (left * geometry.bounds.width) / geometry.viewport.width
+          )
+        ),
+        y: Math.max(
+          8,
+          Math.min(
+            window.innerHeight - 150,
+            geometry.bounds.top + (upper * geometry.bounds.height) / geometry.viewport.height - 70
+          )
+        )
       }
     }
-    const replaced = new Set(drafts.value.filter(item => item.sourceId).map(item => item.sourceId))
-    geometry.pageElement.querySelectorAll<HTMLElement>('[data-annotation-id]').forEach(node => {
-      if (!node.closest('.pdf-draft-layer')) node.style.visibility = replaced.has(node.dataset.annotationId) ? 'hidden' : ''
+    const replaced = new Set(
+      drafts.value.filter((item) => item.sourceId).map((item) => item.sourceId)
+    )
+    geometry.pageElement.querySelectorAll<HTMLElement>('[data-annotation-id]').forEach((node) => {
+      if (!node.closest('.pdf-draft-layer'))
+        node.style.visibility =
+          replaced.has(node.dataset.annotationId) ||
+          (editingAnnotation.value && node.dataset.annotationId === selectedId.value)
+            ? 'hidden'
+            : ''
     })
   }
   previewAnnotationDrag()
@@ -1099,32 +1427,37 @@ const cancelGesture = () => {
   cancelAnimationFrame(dragFrame)
   dragFrame = 0
   overlay.resetPreview()
-  if (drag?.container.hasPointerCapture(drag.pointerId)) drag.container.releasePointerCapture(drag.pointerId)
+  if (drag?.container.hasPointerCapture(drag.pointerId))
+    drag.container.releasePointerCapture(drag.pointerId)
   const container = props.viewer?.container
-  if (drawing && container?.hasPointerCapture(drawing.pointerId)) container.releasePointerCapture(drawing.pointerId)
+  if (drawing && container?.hasPointerCapture(drawing.pointerId))
+    container.releasePointerCapture(drawing.pointerId)
   drawing = undefined
   stopPanning()
   scheduleRender()
 }
-const annotationKey = (event: KeyboardEvent) => {
-  const target = event.target as HTMLElement
-  if (target.closest('input, textarea, select, [contenteditable=true]')) return
-  const modifier = event.ctrlKey || event.metaKey
-  if (event.key === 'Escape') { cancelGesture(); chooseTool('Select'); selectedId.value = ''; hideSelectionMenu(); return }
-  if (modifier && event.key.toLowerCase() === 'z') { event.preventDefault(); event.stopPropagation(); if (event.shiftKey) redo(); else undo() }
-  else if (modifier && event.key.toLowerCase() === 'y') { event.preventDefault(); event.stopPropagation(); redo() }
-  else if (['Delete', 'Backspace'].includes(event.key) && selected.value) { event.preventDefault(); event.stopPropagation(); removeSelected() }
-  else if (!modifier && !event.altKey) {
-    const shortcuts: Record<string, Tool> = { v: 'Select', h: 'Hand', m: 'Highlight', u: 'Underline', n: 'Text', p: 'Ink' }
-    const value = shortcuts[event.key.toLowerCase()]
-    if (value) { event.preventDefault(); chooseTool(value) }
-  }
-}
 const importedClick = (event: MouseEvent) => {
   if (tool.value === 'Hand' || tool.value === 'Erase') return
-  const id = (event.target as Element).closest('[data-annotation-id]')?.getAttribute('data-annotation-id')
-  const item = visibleAnnotations.value.find(item => item.id === id)
-  if (item) { event.preventDefault(); event.stopPropagation(); select(item) }
+  const id = (event.target as Element)
+    .closest('[data-annotation-id]')
+    ?.getAttribute('data-annotation-id')
+  const item = visibleAnnotations.value.find((item) => item.id === id)
+  if (item) {
+    event.preventDefault()
+    event.stopPropagation()
+    select(item, false)
+  }
+}
+const importedDoubleClick = (event: MouseEvent) => {
+  const id = (event.target as Element)
+    .closest('[data-annotation-id]')
+    ?.getAttribute('data-annotation-id')
+  const item = visibleAnnotations.value.find((item) => item.id === id)
+  if (item) {
+    event.preventDefault()
+    event.stopPropagation()
+    enterAnnotationEdit(item, false)
+  }
 }
 const contextMenu = ref<{ x: number; y: number }>()
 const openAnnotationMenu = (event: MouseEvent, item: ListedAnnotation) => {
@@ -1133,28 +1466,39 @@ const openAnnotationMenu = (event: MouseEvent, item: ListedAnnotation) => {
   hideSelectionMenu()
   select(item)
   if (selectedId.value !== item.id) return
-  contextMenu.value = { x: Math.max(8, Math.min(window.innerWidth - 240, event.clientX)), y: Math.max(8, Math.min(window.innerHeight - 300, event.clientY)) }
+  contextMenu.value = {
+    x: Math.max(8, Math.min(window.innerWidth - 240, event.clientX)),
+    y: Math.max(8, Math.min(window.innerHeight - 300, event.clientY))
+  }
 }
 const annotationContext = (event: MouseEvent) => {
-  const id = (event.target as Element).closest('[data-annotation-id]')?.getAttribute('data-annotation-id')
-  const item = visibleAnnotations.value.find(item => item.id === id)
+  const id = (event.target as Element)
+    .closest('[data-annotation-id]')
+    ?.getAttribute('data-annotation-id')
+  const item = visibleAnnotations.value.find((item) => item.id === id)
   if (item) openAnnotationMenu(event, item)
 }
-const changeNoteColor = (value: string) => { editColor.value = value; applyEdit(); contextMenu.value = undefined }
-const copyNote = () => { if (selected.value) { applyEdit(); window.electron.clipboard.writeText(editText.value); contextMenu.value = undefined } }
-const duplicateNote = () => {
-  if (!selected.value?.editable || !editable.value || !applyEdit()) return
-  const item = clone([selected.value])[0]
-  delete item.sourceId
-  delete (item as Partial<ListedAnnotation>).editable
-  item.id = crypto.randomUUID()
-  item.modified = new Date().toISOString()
-  add([item])
-  select({ ...item, editable: true })
+const changeNoteColor = (value: string) => {
+  editColor.value = value
+  applyEdit()
   contextMenu.value = undefined
 }
-const editNote = () => { contextMenu.value = undefined; void nextTick(() => commentInput.value?.focus()) }
-const deleteNote = () => { removeSelected(); contextMenu.value = undefined }
+const copyNote = () => {
+  if (selected.value) {
+    applyEdit()
+    window.electron.clipboard.writeText(editText.value)
+    contextMenu.value = undefined
+  }
+}
+const editNote = () => {
+  contextMenu.value = undefined
+  enterAnnotationEdit()
+  void nextTick(() => commentInput.value?.focus())
+}
+const deleteNote = () => {
+  removeSelected()
+  contextMenu.value = undefined
+}
 let observer: MutationObserver | undefined
 let cleanup: (() => void) | undefined
 let loadId = 0
@@ -1163,75 +1507,89 @@ const loadingAnnotationPages = new Set<number>()
 const scanningAnnotations = ref(false)
 const fetchAnnotations = async (doc: PDFDocumentProxy, all = false) => {
   const request = loadId
-  const indexes = all ? Array.from({ length: doc.numPages }, (_, index) => index + 1) : [props.page || 1]
+  const indexes = all
+    ? Array.from({ length: doc.numPages }, (_, index) => index + 1)
+    : [props.page || 1]
   if (all) scanningAnnotations.value = true
   try {
-  for (const index of indexes) {
-    if (request !== loadId || doc !== props.pdfDocument) return
-    if (loadedAnnotationPages.has(index) || loadingAnnotationPages.has(index)) continue
-    loadingAnnotationPages.add(index)
-    const listed: ListedAnnotation[] = []
-    try {
-    const page: PDFPageProxy = await doc.getPage(index)
-    for (const data of await page.getAnnotations({ intent: 'display' })) {
-      if (!data.rect || data.subtype === 'Popup' || ['Link', 'Widget'].includes(data.subtype))
-        continue
-      const kind = data.subtype as PdfAnnotationKind
-      const supported = toolNames.some(([value]) => value === kind)
-      const bytes = data.color as Uint8ClampedArray | undefined
-      listed.push({
-        id: data.id,
-        sourceId: data.id,
-        kind,
-        page: index,
-        rect: [...data.rect] as PdfAnnotation['rect'],
-        quadPoints: data.quadPoints ? Array.from(data.quadPoints) : undefined,
-        inkList: data.inkLists?.map((line: ArrayLike<number | { x: number; y: number }>) =>
-          Array.from(line).flatMap((value) =>
-            typeof value === 'number' ? [value] : [value.x, value.y]
-          )
-        ),
-        text: data.contentsObj?.str || '',
-        author: data.titleObj?.str || '',
-        color: bytes
-          ? `#${Array.from(bytes)
-              .map((value) => value.toString(16).padStart(2, '0'))
-              .join('')}`
-          : '#f6c344',
-        opacity: data.opacity ?? 1,
-        width: data.borderStyle?.width || 1.5,
-        fontSize: data.defaultAppearanceData?.fontSize || 14,
-        letterSpacing: Math.min(
-          12,
-          Math.max(0, parseFloat(data.richText?.html?.attributes?.style?.letterSpacing) || 0)
-        ),
-        modified: (PDFDateString.toDateObject(data.modificationDate) || new Date()).toISOString(),
-        editable: supported && !(data.annotationFlags & (64 | 128))
-      })
+    for (const index of indexes) {
+      if (request !== loadId || doc !== props.pdfDocument) return
+      if (loadedAnnotationPages.has(index) || loadingAnnotationPages.has(index)) continue
+      loadingAnnotationPages.add(index)
+      const listed: ListedAnnotation[] = []
+      try {
+        const page: PDFPageProxy = await doc.getPage(index)
+        for (const data of await page.getAnnotations({ intent: 'display' })) {
+          if (!data.rect || data.subtype === 'Popup' || ['Link', 'Widget'].includes(data.subtype))
+            continue
+          const kind = data.subtype as PdfAnnotationKind
+          const supported = toolNames.some(([value]) => value === kind)
+          const bytes = data.color as Uint8ClampedArray | undefined
+          listed.push({
+            id: data.id,
+            sourceId: data.id,
+            kind,
+            page: index,
+            rect: [...data.rect] as PdfAnnotation['rect'],
+            quadPoints: data.quadPoints ? Array.from(data.quadPoints) : undefined,
+            inkList: data.inkLists?.map((line: ArrayLike<number | { x: number; y: number }>) =>
+              Array.from(line).flatMap((value) =>
+                typeof value === 'number' ? [value] : [value.x, value.y]
+              )
+            ),
+            text: data.contentsObj?.str || '',
+            author: data.titleObj?.str || '',
+            color: bytes
+              ? `#${Array.from(bytes)
+                  .map((value) => value.toString(16).padStart(2, '0'))
+                  .join('')}`
+              : '#f6c344',
+            opacity: data.opacity ?? 1,
+            width: data.borderStyle?.width || 1.5,
+            fontSize: data.defaultAppearanceData?.fontSize || 14,
+            letterSpacing: Math.min(
+              12,
+              Math.max(0, parseFloat(data.richText?.html?.attributes?.style?.letterSpacing) || 0)
+            ),
+            modified: (
+              PDFDateString.toDateObject(data.modificationDate) || new Date()
+            ).toISOString(),
+            editable: supported && !(data.annotationFlags & (64 | 128))
+          })
+        }
+        if (request !== loadId || doc !== props.pdfDocument) return
+        original.value = [...original.value.filter((item) => item.page !== index), ...listed]
+        loadedAnnotationPages.add(index)
+      } finally {
+        if (request === loadId) loadingAnnotationPages.delete(index)
+      }
     }
-    if (request !== loadId || doc !== props.pdfDocument) return
-    original.value = [...original.value.filter(item => item.page !== index), ...listed]
-    loadedAnnotationPages.add(index)
-    } finally { if (request === loadId) loadingAnnotationPages.delete(index) }
+  } finally {
+    if (request === loadId && all) scanningAnnotations.value = false
   }
-  } finally { if (request === loadId && all) scanningAnnotations.value = false }
 }
 const loadVisibleAnnotations = () => {
   const doc = props.pdfDocument
   if (!doc) return
-  void fetchAnnotations(doc, sidebar.value).catch(error => {
+  void fetchAnnotations(doc, sidebar.value).catch((error) => {
     if (doc !== props.pdfDocument) return
-    annotationError.value = label('批注列表加载失败，请重新加载 PDF。', 'Annotations could not be loaded. Reload the PDF.')
+    annotationError.value = label(
+      '批注列表加载失败，请重新加载 PDF。',
+      'Annotations could not be loaded. Reload the PDF.'
+    )
     console.error('Unable to read PDF annotations:', error)
   })
 }
+watch([sidebar, tool, feedback, () => props.restriction], () => {
+  void nextTick(() => emit('layout'))
+})
 watch([() => props.page, sidebar], loadVisibleAnnotations)
 watch(author, (value) => localStorage.setItem('pdf-annotation-author', value))
 watch(selectedId, () => {
   void nextTick(scheduleRender)
 })
 watch(
-  [drafts, tool],
+  [drafts, tool, editingAnnotation, selectedId],
   () => {
     syncOriginalVisibility()
     void nextTick(scheduleRender)
@@ -1266,9 +1624,9 @@ watch(
     }
     container.addEventListener('scroll', scrolled, { passive: true })
     container.addEventListener('pointerdown', pointerDown, true)
-    container.addEventListener('keydown', annotationKey)
     container.addEventListener('copy', copySelectedText, true)
     container.addEventListener('click', importedClick)
+    container.addEventListener('dblclick', importedDoubleClick)
     container.addEventListener('contextmenu', annotationContext)
     container.addEventListener('lostpointercapture', stopPanning)
     observer = new MutationObserver((records) => {
@@ -1313,9 +1671,9 @@ watch(
       }
       hiddenOriginals.clear()
       container.removeEventListener('pointerdown', pointerDown, true)
-      container.removeEventListener('keydown', annotationKey)
       container.removeEventListener('copy', copySelectedText, true)
       container.removeEventListener('click', importedClick)
+      container.removeEventListener('dblclick', importedDoubleClick)
       container.removeEventListener('contextmenu', annotationContext)
       contextMenu.value = undefined
       container.removeEventListener('lostpointercapture', stopPanning)
@@ -1444,11 +1802,30 @@ input[type='color'] {
 .pdf-annotation-form input {
   padding: 4px;
 }
-.pdf-annotation-form button.applied { color: var(--themeColor); background: var(--themeColor20); border-color: var(--themeColor); }
-.pdf-action-feedback { margin: 0; color: var(--themeColor); line-height: 1.6; }
-.pdf-hand-mode :deep(.pdf-scroll), .pdf-hand-mode :deep(.pdf-scroll *) { cursor: grab !important; user-select: none !important; }
-.pdf-panning :deep(.pdf-scroll), .pdf-panning :deep(.pdf-scroll *) { cursor: grabbing !important; }
-button:active:not(:disabled), summary:active { transform: translateY(1px); filter: brightness(.9); }
+.pdf-annotation-form button.applied {
+  color: var(--themeColor);
+  background: var(--themeColor20);
+  border-color: var(--themeColor);
+}
+.pdf-action-feedback {
+  margin: 0;
+  color: var(--themeColor);
+  line-height: 1.6;
+}
+.pdf-hand-mode :deep(.pdf-scroll),
+.pdf-hand-mode :deep(.pdf-scroll *) {
+  cursor: grab !important;
+  user-select: none !important;
+}
+.pdf-panning :deep(.pdf-scroll),
+.pdf-panning :deep(.pdf-scroll *) {
+  cursor: grabbing !important;
+}
+button:active:not(:disabled),
+summary:active {
+  transform: translateY(1px);
+  filter: brightness(0.9);
+}
 .pdf-selection-menu,
 .pdf-caption-editor {
   position: fixed;
@@ -1495,17 +1872,87 @@ button:active:not(:disabled), summary:active { transform: translateY(1px); filte
   box-sizing: border-box;
 }
 
-.pdf-selection-menu > button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 5px; background: transparent; border-color: transparent; }
-.pdf-selection-menu summary { list-style: none; padding: 6px; }
-.pdf-selection-menu summary::-webkit-details-marker { display: none; }
-.pdf-selection-menu button:focus-visible { outline: 2px solid var(--themeColor); }
-.comments-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.comments-search { box-sizing: border-box; width: 100%; padding: 7px; margin-bottom: 8px; }
-.page-filter { display: flex; align-items: center; gap: 5px; margin-bottom: 10px; color: var(--editorColor50); }
-.pdf-annotation-sidebar { background: var(--editorBgColor); }
-.pdf-annotation-context-menu { position: fixed; z-index: 1000; width: 220px; padding: 6px; background: var(--editorBgColor); color: var(--editorColor); border: 1px solid var(--editorColor10); border-radius: 8px; box-shadow: 0 5px 24px #0003; font: 12px var(--uiFontFamily); }
-.pdf-annotation-context-menu > button, .pdf-annotation-context-menu summary { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 8px; border: 0; background: transparent; cursor: pointer; text-align: left; }
-.pdf-annotation-context-menu > button:hover, .pdf-annotation-context-menu summary:hover { background: var(--editorColor10); }
-.context-colors { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; }
-.context-colors button { width: 24px; height: 24px; border-radius: 5px; border: 1px solid var(--editorColor10); }
+.pdf-selection-menu > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 30px;
+  padding: 5px;
+  background: transparent;
+  border-color: transparent;
+}
+.pdf-selection-menu summary {
+  list-style: none;
+  padding: 6px;
+}
+.pdf-selection-menu summary::-webkit-details-marker {
+  display: none;
+}
+.pdf-selection-menu button:focus-visible {
+  outline: 2px solid var(--themeColor);
+}
+.comments-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.comments-search {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px;
+  margin-bottom: 8px;
+}
+.page-filter {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 10px;
+  color: var(--editorColor50);
+}
+.pdf-annotation-sidebar {
+  background: var(--editorBgColor);
+}
+.pdf-annotation-context-menu {
+  position: fixed;
+  z-index: 1000;
+  width: 220px;
+  padding: 6px;
+  background: var(--editorBgColor);
+  color: var(--editorColor);
+  border: 1px solid var(--editorColor10);
+  border-radius: 8px;
+  box-shadow: 0 5px 24px #0003;
+  font: 12px var(--uiFontFamily);
+}
+.pdf-annotation-context-menu > button,
+.pdf-annotation-context-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.pdf-annotation-context-menu > button:hover,
+.pdf-annotation-context-menu summary:hover {
+  background: var(--editorColor10);
+}
+.context-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px;
+}
+.context-colors button {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--editorColor10);
+}
 </style>

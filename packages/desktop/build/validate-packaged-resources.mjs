@@ -7,7 +7,12 @@ export function validatePackagedResources (resourcesPath) {
     'static/reading-dictionary/bundle-metadata.json',
     'static/reading-dictionary/OPEN-DICTIONARY-LICENSE.md',
     'static/reading-dictionary/CC-BY-SA-4.0.txt',
-    'static/reading-dictionary/ATTRIBUTION.md']
+    'static/reading-dictionary/ATTRIBUTION.md',
+    'static/agent/skills/yarktext-md-comments/SKILL.md',
+    'static/agent/skills/yarktext-md-comments/scripts/yarktext-comments.mjs',
+    'static/agent/skills/yarktext-md-comments/scripts/comments-core.mjs',
+    'static/agent/skills/yarktext-md-comments/scripts/comments-store.mjs',
+    'static/agent/skills/yarktext-md-syntax/SKILL.md']
   const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'nl', 'pt', 'ru', 'tr', 'zh-CN', 'zh-TW']
   required.push(...locales.map(locale => `static/locales/${locale}.min.json`))
   for (const relative of required) {

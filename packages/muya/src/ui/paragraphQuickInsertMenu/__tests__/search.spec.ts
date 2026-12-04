@@ -96,6 +96,7 @@ describe('paragraphQuickInsertMenu search() — zh-CN localized matching', () =>
         const basic = menu.renderData.find(d => d.name === 'basic blocks')!;
         expect(basic.children.map(c => c.label)).toEqual([
             'paragraph',
+            'ai-conversation',
             'thematic-break',
             'frontmatter',
         ]);

@@ -74,6 +74,9 @@
       "promoteHeading": "見出しレベルを上げる",
       "demoteHeading": "見出しレベルを下げる",
       "table": "表",
+      "aiQuestion": "Insert User Question",
+      "aiAnswer": "Insert AI Answer",
+      "aiConversation": "Insert AI Conversation",
       "codeFences": "コードブロック",
       "quoteBlock": "引用ブロック",
       "mathBlock": "数式ブロック",
@@ -1146,5 +1149,23 @@
     "side": "Side",
     "left": "Left",
     "right": "Right"
+  },
+  "updater": {
+    "notAvailableTitle": "最新バージョンです",
+    "notAvailable": "YarkText {version} は最新バージョンです。",
+    "availableTitle": "アップデートがあります",
+    "available": "YarkText {version}（{asset}）が利用可能です。今すぐダウンロードしてインストールしますか？",
+    "assetMissing": "バージョン {version} にはこのプラットフォーム向けのインストーラーがありません。",
+    "checkFailed": "アップデートを確認できませんでした: {message}",
+    "downloadFailed": "アップデートをダウンロードできませんでした: {message}",
+    "downloadedTitle": "アップデートをダウンロードしました",
+    "downloaded": "YarkText {version} をダウンロードしました。",
+    "installMessage": "YarkText {version} をインストールしますか？",
+    "installDetail": "インストーラーは {path} に保存されました。ファイルを置き換えるため YarkText は終了します。",
+    "installNow": "今すぐインストール",
+    "installLater": "後で",
+    "installFailed": "インストーラーを起動できませんでした: {message}",
+    "errorTitle": "アップデートに失敗しました",
+    "noPending": "インストールする前に、もう一度アップデートを確認してください。"
   }
 }

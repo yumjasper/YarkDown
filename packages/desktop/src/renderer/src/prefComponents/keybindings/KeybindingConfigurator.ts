@@ -121,7 +121,7 @@ export default class KeybindingConfigurator {
       return false
     }
 
-    if (accelerator && this._isDuplicate(accelerator)) {
+    if (accelerator && this._isDuplicate(accelerator, id)) {
       return false
     }
 
@@ -165,11 +165,14 @@ export default class KeybindingConfigurator {
     return this.defaultKeybindings.get(id)
   }
 
-  _isDuplicate(accelerator: string): boolean {
+  _isDuplicate(accelerator: string, id: string): boolean {
     return (
       accelerator !== '' &&
-      this.keybindingList.findIndex((entry) =>
-        isEqualAccelerator(entry.accelerator, accelerator)
+      this.keybindingList.findIndex(
+        (entry) =>
+          entry.id !== id &&
+          entry.id.startsWith('pdf.') === id.startsWith('pdf.') &&
+          isEqualAccelerator(entry.accelerator, accelerator)
       ) !== -1
     )
   }

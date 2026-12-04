@@ -32,6 +32,7 @@ import type {
 import { deepClone } from '../utils';
 
 import logger from '../utils/logger';
+import { conversationMarkdown } from '../utils/marked/extensions/aiConversation';
 import stringWidth from '../utils/stringWidth';
 import { isAnyListState } from './types';
 
@@ -484,6 +485,15 @@ export default class ExportMarkdown {
 
     private _serializeBlockquote(state: IBlockQuoteState, indent: string) {
         const { children, meta } = state;
+
+        if (meta?.conversationRole) {
+            const inner = this._convertStatesToMarkdown(children);
+            return conversationMarkdown(meta.conversationRole, inner)
+                .split('\n')
+                .slice(0, -1)
+                .map(line => `${indent}${line}\n`)
+                .join('');
+        }
 
         if (meta?.style === 'fenced') {
             const inner = this._convertStatesToMarkdown(children, indent);

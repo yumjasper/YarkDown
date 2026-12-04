@@ -18,6 +18,7 @@
  */
 
 import type { IKeyboardLayoutInfo, IKeyboardMapping } from 'native-keymap'
+import type { CommentDocument, CommentMutation, CommentAnchor } from '../markdownComments'
 import type {
   MarkdownDocument,
   TabOptions,
@@ -87,6 +88,11 @@ export type PlantumlFetchResult =
 // =================================================================
 
 export interface IpcInvokeChannels {
+  'mt::comments::read': { args: [pathname: string]; ret: CommentDocument }
+  'mt::comments::anchor': { args: [pathname: string, anchor: CommentAnchor]; ret: CommentAnchor }
+  'mt::comments::mutate': { args: [pathname: string, operation: CommentMutation, revision?: number]; ret: CommentDocument }
+  'mt::comments::cli': { args: []; ret: string }
+  'mt::comments::skill': { args: []; ret: string }
   'mt::reading::vocabulary': { args: [source: string, domain?: ReadingDomain]; ret: ReadingResult<VocabularyAnalysis> }
   'mt::reading::translate': { args: [id: string, request: TranslationRequest]; ret: ReadingResult<string> }
   'mt::reading::open-web': { args: [id: string, provider: TranslationProvider, bounds: ReadingViewBounds]; ret: ReadingResult }
@@ -324,6 +330,8 @@ export interface IpcMainEventChannels {
   'mt::editor-ask-file-save-as': []
   'mt::editor-close-tab': [tabId?: string]
   'mt::editor-edit-action': [action: string]
+  'mt::pdf-shortcut': [action: string]
+  'mt::pdf-keybindings': [bindings: [string, string][]]
   'mt::editor-context-menu': [request: EditorContextMenuRequest]
   'mt::editor-format-action': [payload: { type: string }]
   'mt::editor-move-file': []

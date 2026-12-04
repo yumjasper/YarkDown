@@ -2,6 +2,7 @@ import type { ILexOption } from './types';
 import { Marked } from 'marked';
 import { markedHighlight } from 'marked-highlight';
 import Prism from 'prismjs';
+import aiConversationExtension from './extensions/aiConversation';
 import cjkEmStrongExtension from './extensions/cjkEmStrong';
 import emojiExtension from './extensions/emoji';
 import footnoteExtension from './extensions/footnote';
@@ -109,6 +110,7 @@ export function getHighlightHtml(src: string, options: ILexOption = {}) {
         marked.use(inlineDiffExtension());
 
     marked.use(multilineBlockquoteExtension(multilineBlockquote === true));
+    marked.use(aiConversationExtension());
 
     if (footnote)
         marked.use(footnoteExtension());

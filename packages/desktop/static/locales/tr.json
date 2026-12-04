@@ -74,6 +74,9 @@
       "promoteHeading": "Başlığı Yükselt",
       "demoteHeading": "Başlığı Alçalt",
       "table": "Tablo",
+      "aiQuestion": "Insert User Question",
+      "aiAnswer": "Insert AI Answer",
+      "aiConversation": "Insert AI Conversation",
       "codeFences": "Kod Blokları",
       "quoteBlock": "Alıntı Bloğu",
       "mathBlock": "Matematik Bloğu",
@@ -1146,5 +1149,23 @@
     "side": "Side",
     "left": "Left",
     "right": "Right"
+  },
+  "updater": {
+    "notAvailableTitle": "Güncelleme yok",
+    "notAvailable": "YarkText {version} en son sürümdür.",
+    "availableTitle": "Güncelleme mevcut",
+    "available": "YarkText {version} mevcut ({asset}). Şimdi indirip kurulsun mu?",
+    "assetMissing": "{version} sürümünde bu platform için yükleyici yok.",
+    "checkFailed": "Güncellemeler denetlenemedi: {message}",
+    "downloadFailed": "Güncelleme indirilemedi: {message}",
+    "downloadedTitle": "Güncelleme indirildi",
+    "downloaded": "YarkText {version} indirildi.",
+    "installMessage": "YarkText {version} kurulsun mu?",
+    "installDetail": "Yükleyici {path} konumuna kaydedildi. Dosyaların değiştirilebilmesi için YarkText kapanacak.",
+    "installNow": "Şimdi kur",
+    "installLater": "Daha sonra",
+    "installFailed": "Yükleyici başlatılamadı: {message}",
+    "errorTitle": "Güncelleme başarısız",
+    "noPending": "Kurmadan önce lütfen güncellemeleri yeniden denetleyin."
   }
 }

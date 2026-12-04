@@ -74,6 +74,9 @@
       "promoteHeading": "Kop promoveren",
       "demoteHeading": "Kop degraderen",
       "table": "Tabel",
+      "aiQuestion": "Insert User Question",
+      "aiAnswer": "Insert AI Answer",
+      "aiConversation": "Insert AI Conversation",
       "codeFences": "Codeblok",
       "quoteBlock": "Citaatblok",
       "mathBlock": "Wiskundeblok",
@@ -1146,5 +1149,23 @@
     "side": "Side",
     "left": "Left",
     "right": "Right"
+  },
+  "updater": {
+    "notAvailableTitle": "Geen update beschikbaar",
+    "notAvailable": "YarkText {version} is de nieuwste versie.",
+    "availableTitle": "Update beschikbaar",
+    "available": "YarkText {version} is beschikbaar ({asset}). Nu downloaden en installeren?",
+    "assetMissing": "Versie {version} bevat geen installatieprogramma voor dit platform.",
+    "checkFailed": "Kon niet controleren op updates: {message}",
+    "downloadFailed": "Kon de update niet downloaden: {message}",
+    "downloadedTitle": "Update gedownload",
+    "downloaded": "YarkText {version} is gedownload.",
+    "installMessage": "YarkText {version} installeren?",
+    "installDetail": "Het installatieprogramma is opgeslagen in {path}. YarkText sluit af zodat de bestanden vervangen kunnen worden.",
+    "installNow": "Nu installeren",
+    "installLater": "Later",
+    "installFailed": "Kon het installatieprogramma niet starten: {message}",
+    "errorTitle": "Update mislukt",
+    "noPending": "Controleer opnieuw op updates voordat je installeert."
   }
 }

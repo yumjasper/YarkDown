@@ -70,6 +70,12 @@ extraResources:
     to: icons # ends up at resources/icons/
     filter:
       - '*.ico'
+  # Agent skills are authored once at the repo root and copied verbatim so the
+  # installed app can hand absolute CLI / SKILL.md paths to an Agent.
+  - from: ../../skills
+    to: static/agent/skills
+    filter:
+      - '**/*'
   - from: static
     to: static
     filter:

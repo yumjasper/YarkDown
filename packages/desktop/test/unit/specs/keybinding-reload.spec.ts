@@ -31,6 +31,7 @@ vi.mock('main_renderer/keyboard', () => ({
 }))
 
 import Keybindings from 'main_renderer/keyboard/shortcutHandler'
+import { setPdfEditor } from 'main_renderer/windows/editorMode'
 
 type CommandManagerArg = ConstructorParameters<typeof Keybindings>[0]
 type AppEnvironmentArg = ConstructorParameters<typeof Keybindings>[1]
@@ -63,7 +64,7 @@ afterEach(() => {
 describe('Keybindings.setUserKeybindings live re-registration (#3681)', () => {
   it('re-registers shortcuts on open windows so changes apply without a restart', async() => {
     const kb = makeKeybindings()
-    const win = { isDestroyed: () => false } as unknown as WinArg
+    const win = { isDestroyed: () => false, webContents: { send: vi.fn() } } as unknown as WinArg
     register.mockClear()
     unregister.mockClear()
 
@@ -76,6 +77,38 @@ describe('Keybindings.setUserKeybindings live re-registration (#3681)', () => {
     expect(register).toHaveBeenCalledWith(win, NEW_ACCEL, expect.any(Function))
     // The previously registered accelerators were torn down first.
     expect(unregister).toHaveBeenCalled()
+  })
+
+  it('preserves Markdown bindings when a PDF binding uses the same accelerator', async() => {
+    const kb = makeKeybindings()
+    await kb.setUserKeybindings(new Map([['pdf.actualSize', 'Ctrl+1']]))
+    expect(kb.getAccelerator('paragraph.heading-1')).toBe('Ctrl+1')
+    expect(kb.getAccelerator('pdf.actualSize')).toBe('Ctrl+1')
+    expect(kb.getDefaultKeybindings().get('pdf.actualSize')).toBe('CmdOrCtrl+1')
+    const win = { webContents: { send: vi.fn() } } as unknown as WinArg
+    kb.registerEditorKeyHandlers(win)
+    const callback = register.mock.calls.find(([, accelerator]) => accelerator === 'Ctrl+1')![2]
+    setPdfEditor(win.webContents, true)
+    callback()
+    expect(win.webContents.send).toHaveBeenCalledWith('mt::pdf-shortcut', 'actualSize')
+    expect(kb.commandManager.execute).not.toHaveBeenCalled()
+    setPdfEditor(win.webContents, false)
+    callback()
+    expect(kb.commandManager.execute).toHaveBeenCalledWith('paragraph.heading-1', win)
+  })
+
+  it('does not fall back to Markdown find when the PDF shortcut is unbound', async() => {
+    const kb = makeKeybindings()
+    await kb.setUserKeybindings(new Map([['pdf.find', '']]))
+    const win = { webContents: { send: vi.fn() } } as unknown as WinArg
+    kb.registerEditorKeyHandlers(win)
+    const callback = register.mock.calls.find(([, accelerator]) => accelerator === 'Ctrl+F')![2]
+    setPdfEditor(win.webContents, true)
+    expect(callback()).toBe(false)
+    expect(kb.commandManager.execute).not.toHaveBeenCalled()
+    setPdfEditor(win.webContents, false)
+    callback()
+    expect(kb.commandManager.execute).toHaveBeenCalledWith('edit.find', win)
   })
 
   it('skips destroyed windows', async() => {

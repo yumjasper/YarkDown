@@ -26,6 +26,7 @@ export const tr = {
         'Display Math': 'Matematik Bloğu',
         'HTML Block': 'HTML Bloğu',
         'Code Block': 'Kod Bloğu',
+        'AI Conversation': 'AI Conversation',
         'Quote Block': 'Alıntı Bloğu',
         'Order List': 'Sıralı Liste',
         'Bullet List': 'Sırasız Liste',

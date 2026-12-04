@@ -20,7 +20,8 @@ Markdown is a easy-to-use markup language for writing and this document contains
     - [Inline links](#inline-links)
     - [Link titles](#link-titles)
     - [Named Anchors](#named-anchors)
-  - [Images](#images)
+- [Images](#images)
+  - [Image captions](#image-captions)
   - [Blockquotes](#blockquotes)
     - [Multiline blockquote](#multiline-blockquote)
   - [Lists](#lists)
@@ -318,6 +319,31 @@ With a reference later in the document defining the URL location:
 
 ```markdown
 [id]: https://raw.githubusercontent.com/marktext/marktext/develop/resources/icons/256x256/marktext.png 'MarkText logo'
+```
+
+### Image captions
+
+YarkText shows the image title as a visible caption centred below the image.
+Standard Markdown keeps `title` as a hover tooltip only, so the caption below is
+a YarkText extension:
+
+```markdown
+![Deployment topology](assets/topology.png 'Gateway, two service domains and one worker pool')
+```
+
+The alt text stays a text alternative and never becomes a caption; when the
+image itself fails to load, the caption is hidden along with it. The caption is
+plain text, so Markdown inside it is not parsed.
+
+Word export writes the caption as its own centred paragraph under the image. PDF
+and HTML export render through standard Markdown, where the title is only a
+tooltip; use raw HTML when the caption has to survive those formats:
+
+```html
+<figure>
+  <img src="assets/topology.png" alt="Deployment topology" />
+  <figcaption>Gateway, two service domains and one worker pool</figcaption>
+</figure>
 ```
 
 <br>
@@ -1005,3 +1031,43 @@ Renders to:
 ## Credits
 
 This markdown cheatsheet was created by [@jonschlinkert](https://twitter.com/jonschlinkert) and modified. The source can be found [here](https://gist.github.com/jonschlinkert/5854601).
+
+## AI conversation / AI 对话
+
+YarkText supports editable chat messages using colon fences. This is a YarkText
+extension, not standard CommonMark or GFM. Insert a question-and-answer pair via
+**Paragraph → Insert AI Conversation**, or type `/AI` and choose **AI Conversation**.
+
+```markdown
+::: user
+请解释一下 **Markdown**，并给出示例。
+:::
+
+::: assistant
+
+## 回答
+
+Markdown 是一种轻量标记语言。
+
+- 支持标题、列表和表格
+- 支持代码、链接、图片和公式
+  :::
+```
+
+The user message is a narrower rounded bubble aligned to the right; the assistant
+answer is a square full-column card aligned to the left. Click inside either
+message to edit it normally or paste Markdown. The inserted placeholder text is
+editable content; replace it with your own question and the AI answer. Repeat the
+two blocks for follow-up questions. No AI service is called and no text is sent
+outside the application.
+
+The opening and closing `:::` markers must occupy their own lines. Only `user`
+and `assistant` are recognized. Both messages support ordinary nested Markdown.
+Code fences can include literal `:::` lines. To nest message blocks, give the
+outer message a longer colon fence such as `::::`; its closing fence must have
+the same length. An unfinished message stays ordinary text until closed.
+
+The source mode and saved `.md` preserve the conversation syntax. HTML and PDF
+export retain the conversation layout. Other Markdown renderers may show the
+colon markers as text; remove the markers or use ordinary headings/blockquotes
+when sharing with a renderer that does not support this extension.

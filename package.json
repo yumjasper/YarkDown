@@ -1,6 +1,6 @@
 {
   "name": "yarktext-monorepo",
-  "version": "1.0.48",
+  "version": "1.0.49",
   "description": "YarkText monorepo root",
   "private": true,
   "homepage": "https://github.com/yumjasper/YarkDown",
@@ -31,6 +31,7 @@
     "build:linux": "pnpm --filter marktext build:linux",
     "perf:inspect": "pnpm --filter marktext perf:inspect",
     "perf:inspect-brk": "pnpm --filter marktext perf:inspect-brk",
+    "comments": "node skills/yarktext-md-comments/scripts/yarktext-comments.mjs",
     "bench:search": "node scripts/bench-only-matches.mjs",
     "bench:reading": "tsx scripts/bench-reading-dictionary.mjs",
     "build:reading-bundle": "pnpm --filter marktext build:reading-bundle",

@@ -14,6 +14,17 @@ class BlockQuote extends Parent {
     static create(muya: Muya, state: IBlockQuoteState) {
         const blockQuote = new BlockQuote(muya);
         blockQuote._meta = state.meta;
+        if (state.meta?.conversationRole) {
+            const role = state.meta.conversationRole;
+            blockQuote.domNode!.classList.add('mu-ai-message', `mu-ai-message-${role}`);
+            blockQuote.domNode!.setAttribute('data-ai-role', role);
+            blockQuote.domNode!.setAttribute('aria-label', role === 'user' ? '用户问题' : 'AI 回答');
+            const label = document.createElement('div');
+            label.className = 'mu-ai-message-label';
+            label.contentEditable = 'false';
+            label.textContent = role === 'user' ? '用户' : 'AI';
+            blockQuote.domNode!.appendChild(label);
+        }
 
         for (const child of state.children)
             blockQuote.append(ScrollPage.loadBlock(child.name).create(muya, child));

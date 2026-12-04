@@ -1,6 +1,7 @@
 import { app, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { showAboutDialog } from '../actions/help'
 import * as actions from '../actions/marktext'
+import { checkUpdates } from '../../updater'
 import { t } from '../../i18n'
 import type Keybindings from '../../keyboard/shortcutHandler'
 
@@ -19,7 +20,7 @@ export default function(keybindings: Keybindings): MenuItemConstructorOptions {
       {
         label: t('menu.marktext.checkUpdates'),
         click(_menuItem, focusedWindow) {
-          actions.checkUpdates((focusedWindow as BrowserWindow | undefined) ?? null)
+          checkUpdates((focusedWindow as BrowserWindow | undefined) ?? null)
         }
       },
       {

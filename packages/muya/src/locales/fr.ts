@@ -26,6 +26,7 @@ export const fr = {
         'Display Math': 'Formule mathématique',
         'HTML Block': 'Bloc HTML',
         'Code Block': 'Bloc de code',
+        'AI Conversation': 'AI Conversation',
         'Quote Block': 'Citation',
         'Order List': 'Liste ordonnée',
         'Bullet List': 'Liste à puces',

@@ -1,0 +1,91 @@
+:is(.mu-container, .mu-render-container, .markdown-body) .mu-ai-message {
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 1.5em 0;
+    padding: 1em 1.25em;
+
+    color: var(--editor-color, #24292f);
+    font-style: normal;
+    overflow-wrap: anywhere;
+
+    background: var(--editor-bg-color, #fff);
+    border: 1px solid var(--editor-color-10, #d8dee4);
+}
+
+:is(.mu-container, .mu-render-container, .markdown-body) .mu-ai-message::before {
+    display: none;
+}
+
+:is(.mu-container, .mu-render-container, .markdown-body) .mu-ai-message-user {
+    width: 78%;
+    margin-left: auto;
+
+    background: var(--editor-color-04, #f6f8fa);
+    border-radius: 22px 22px 6px;
+}
+
+:is(.mu-container, .mu-render-container, .markdown-body) .mu-ai-message-assistant {
+    width: 100%;
+    margin-right: auto;
+
+    border-radius: 0;
+}
+
+.mu-ai-message > .mu-ai-message-label {
+    margin-bottom: 0.65em;
+
+    color: inherit;
+    font-weight: 600;
+    font-size: 0.75em;
+    line-height: 1.4;
+    letter-spacing: 0.04em;
+
+    user-select: none;
+}
+
+.mu-ai-message-user > .mu-ai-message-label {
+    text-align: right;
+}
+
+.mu-ai-message > :nth-child(2) {
+    margin-top: 0;
+}
+
+.mu-ai-message > :last-child {
+    margin-bottom: 0;
+}
+
+.mu-ai-message img {
+    max-width: 100%;
+}
+
+.mu-ai-message pre,
+.mu-ai-message table {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.mu-ai-message .mu-math-render,
+.mu-ai-message .mu-ruby-render {
+    color: inherit;
+}
+
+@media (max-width: 600px) {
+    :is(.mu-container, .mu-render-container, .markdown-body) .mu-ai-message-user {
+        width: 88%;
+    }
+
+    :is(.mu-container, .mu-render-container, .markdown-body) .mu-ai-message {
+        padding: 0.85em 1em;
+    }
+}
+
+@media print {
+    .mu-ai-message {
+        print-color-adjust: exact;
+    }
+
+    .mu-ai-message-label {
+        break-after: avoid;
+    }
+}

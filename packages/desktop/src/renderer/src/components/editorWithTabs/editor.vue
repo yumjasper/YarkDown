@@ -78,6 +78,7 @@
       v-if="!sourceCode && !plainText && !pdf"
       :root="editor?.domNode ?? null"
     />
+    <markdown-comment-overlay v-if="!sourceCode && !plainText && !pdf" />
   </div>
 </template>
 
@@ -87,9 +88,12 @@ import { observeSettledViewport, type SettledViewport } from '@/util/settledView
 import { observeMathPreviewVisibility } from '@/util/mathPreviewVisibility'
 import { createAccessibilityPruner, type AccessibilityPruner } from '@/util/accessibilityPruner'
 import { isPlainTextFile } from '@shared/plainText'
+import { normalizeSource, offsetAt, type CommentSelectionRequest, type CommentLocation } from '@shared/markdownComments'
 import { isPdfFile } from '@shared/pdf'
 import TableTools from '../tableTools/index.vue'
 import DocumentGames from '../arcade/documentGames.vue'
+import MarkdownCommentOverlay from './markdownCommentOverlay.vue'
+import { useMarkdownCommentsStore } from '@/store/markdownComments'
 import log from 'electron-log'
 import {
   Muya,
@@ -200,6 +204,7 @@ const emit = defineEmits<{ ready: [] }>()
 const preferencesStore = usePreferencesStore()
 const editorStore = useEditorStore()
 const projectStore = useProjectStore()
+const commentsStore = useMarkdownCommentsStore()
 
 // Use storeToRefs to extract reactive properties from the stores
 const {
@@ -806,6 +811,15 @@ watch(spellcheckerLanguage, (value, oldValue) => {
 
 watch(currentFile, (value, oldValue) => {
   if (value && value !== oldValue) {
+    commentsStore.setFile({
+      id: value.id,
+      pathname: value.pathname,
+      markdown: value.markdown,
+      isSaved: value.isSaved
+    })
+    // The overlay paints saved comments, so the sidecar has to be loaded even
+    // when the side panel has never been opened.
+    void commentsStore.refresh()
     scrollToCursor(0)
     // Hide float tools if needed.
     if (editor.value) {
@@ -1573,7 +1587,11 @@ const handleEditParagraph = (type: unknown) => {
   if (sourceCode.value) {
     return
   }
-  if (type === 'table') {
+  if (type === 'ai-question' || type === 'ai-answer') {
+    editor.value?.insertAIConversation({ role: type === 'ai-question' ? 'user' : 'assistant' })
+  } else if (type === 'ai-conversation') {
+    editor.value?.insertAIConversation()
+  } else if (type === 'table') {
     tableChecker.rows = 4
     tableChecker.columns = 3
     dialogTableVisible.value = true
@@ -1664,7 +1682,9 @@ const setMarkdownToEditor = (payload: unknown) => {
     // `setContent` rebuilds the block tree synchronously but fires no
     // `json-change`, so seed the TOC explicitly (otherwise it stays empty until
     // the first edit, and a file switch keeps the previous file's TOC).
-    editorStore.UPDATE_TOC(editor.value.getTOC())
+editorStore.UPDATE_TOC(editor.value.getTOC())
+commentsStore.markdown = editor.value.getMarkdown()
+    commentsStore.notifyLayout()
     // The previous block elements are gone; re-observe the new ones.
     accessibilityPruner?.refresh()
     // A freshly created/opened tab should be ready to type into.
@@ -1824,6 +1844,25 @@ const blurEditor = () => {
   editor.value?.blur(false, true)
 }
 
+const captureCommentSelection = (payload: unknown) => {
+  const ed = editor.value
+  if (!ed || sourceCode.value || plainText.value || pdf.value) return
+  ed.flush()
+  const cursor = ed.getCursorOffset()
+  if (!cursor?.anchor || !cursor.focus) return
+  const source = normalizeSource(ed.getMarkdown())
+  const first = offsetAt(source, cursor.anchor.line + 1, cursor.anchor.ch + 1)
+  const last = offsetAt(source, cursor.focus.line + 1, cursor.focus.ch + 1)
+  ;(payload as CommentSelectionRequest).receive({ source, start: Math.min(first, last), end: Math.max(first, last) })
+}
+const locateComment = (payload: unknown) => {
+  const ed = editor.value
+  const location = payload as CommentLocation
+  if (!ed || sourceCode.value || plainText.value || pdf.value || !location.line || !location.endLine) return
+  ed.setCursorByOffset({ anchor: { line: location.line - 1, ch: (location.column || 1) - 1 }, focus: { line: location.endLine - 1, ch: (location.endColumn || 1) - 1 } })
+  ed.domNode.focus()
+  scrollToCursor(0)
+}
 const flushActiveEditor = () => {
   if (!plainText.value) editor.value?.flush()
 }
@@ -1903,6 +1942,16 @@ const resizeObserverForEditor = new ResizeObserver(handleResetPaddingBottom)
 onMounted(() => {
   printer = new Printer()
   scheduleMarkdownMathWarmup()
+if (currentFile.value) {
+    commentsStore.setFile({
+      id: currentFile.value.id,
+      pathname: currentFile.value.pathname,
+      markdown: currentFile.value.markdown,
+      isSaved: currentFile.value.isSaved
+    })
+    void commentsStore.refresh()
+  }
+  commentsStore.startPolling()
   const ele = editorRef.value
   if (!ele) return
 
@@ -2005,8 +2054,10 @@ onMounted(() => {
   const muya = markRaw(new Muya(ele, options))
   // The new engine requires an explicit init() after construction (it builds
   // the document tree and instantiates the registered UI plugins).
-  muya.init({ focus: editorStore.TAKE_OPEN_INTENT(currentFile.value?.pathname) !== false })
+muya.init({ focus: editorStore.TAKE_OPEN_INTENT(currentFile.value?.pathname) !== false })
   editor.value = muya
+commentsStore.attachEditor(muya)
+  commentsStore.markdown = props.markdown ?? ''
   loadedDocument = { id: currentFile.value?.id, markdown: props.markdown ?? '' }
   // The first document's content is set via constructor options, so no
   // `file-loaded` / `setMarkdownToEditor` runs for it — seed its TOC here.
@@ -2066,6 +2117,8 @@ onMounted(() => {
   bus.on('deleteParagraph', handleParagraph)
   bus.on('insertParagraph', handleInsertParagraph)
   bus.on('scroll-to-header', scrollToHeader)
+  bus.on('comments:capture-selection', captureCommentSelection)
+  bus.on('comments:locate', locateComment)
   bus.on('scroll-to-anchor-element', scrollToAnchorElement)
   bus.on('screenshot-captured', handleScreenShot)
   bus.on('show-command-palette', handleModalOpening)
@@ -2085,7 +2138,9 @@ onMounted(() => {
     if (plainText.value || !currentFile.value || !editor.value) return
     const { id } = currentFile.value
     if (!id) return
-    const markdown = editor.value.getMarkdown()
+const markdown = editor.value.getMarkdown()
+commentsStore.markdown = markdown
+    commentsStore.notifyLayout()
     // Stash the real engine history for in-session tab-switch restoration. The
     // synthetic save-tracking id is derived from the live document content (a
     // monotonic, never-reused id — see `syntheticHistory.ts`), NOT the engine
@@ -2270,6 +2325,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  commentsStore.stopPolling()
   bus.off('file-loaded', setMarkdownToEditor)
   bus.off('invalidate-image-cache', handleInvalidateImageCache)
   bus.off('undo', handleUndo)
@@ -2298,6 +2354,8 @@ onBeforeUnmount(() => {
   bus.off('deleteParagraph', handleParagraph)
   bus.off('insertParagraph', handleInsertParagraph)
   bus.off('scroll-to-header', scrollToHeader)
+  bus.off('comments:capture-selection', captureCommentSelection)
+  bus.off('comments:locate', locateComment)
   bus.off('scroll-to-anchor-element', scrollToAnchorElement)
   bus.off('screenshot-captured', handleScreenShot)
   bus.off('show-command-palette', handleModalOpening)
@@ -2328,7 +2386,8 @@ onBeforeUnmount(() => {
   accessibilityPruner = undefined
   resizeObserverForEditor.disconnect()
 
-  if (editor.value) {
+if (editor.value) {
+    commentsStore.attachEditor(null)
     editor.value.destroy()
     editor.value = null
   }

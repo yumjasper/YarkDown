@@ -74,6 +74,9 @@
       "promoteHeading": "Überschrift heraufstufen",
       "demoteHeading": "Überschrift herabstufen",
       "table": "Tabelle",
+      "aiQuestion": "Insert User Question",
+      "aiAnswer": "Insert AI Answer",
+      "aiConversation": "Insert AI Conversation",
       "codeFences": "Code-Blöcke",
       "quoteBlock": "Zitat-Block",
       "mathBlock": "Mathematik-Block",
@@ -1146,5 +1149,23 @@
     "side": "Side",
     "left": "Left",
     "right": "Right"
+  },
+  "updater": {
+    "notAvailableTitle": "Keine Aktualisierung verfügbar",
+    "notAvailable": "YarkText {version} ist die neueste Version.",
+    "availableTitle": "Aktualisierung verfügbar",
+    "available": "YarkText {version} ist verfügbar ({asset}). Jetzt herunterladen und installieren?",
+    "assetMissing": "Version {version} enthält kein Installationspaket für diese Plattform.",
+    "checkFailed": "Aktualisierung konnte nicht geprüft werden: {message}",
+    "downloadFailed": "Aktualisierung konnte nicht heruntergeladen werden: {message}",
+    "downloadedTitle": "Aktualisierung heruntergeladen",
+    "downloaded": "YarkText {version} wurde heruntergeladen.",
+    "installMessage": "YarkText {version} installieren?",
+    "installDetail": "Das Installationspaket wurde unter {path} gespeichert. YarkText wird beendet, damit die Dateien ersetzt werden können.",
+    "installNow": "Jetzt installieren",
+    "installLater": "Später",
+    "installFailed": "Installationsprogramm konnte nicht gestartet werden: {message}",
+    "errorTitle": "Aktualisierung fehlgeschlagen",
+    "noPending": "Bitte erneut nach Aktualisierungen suchen, bevor installiert wird."
   }
 }

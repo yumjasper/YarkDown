@@ -26,6 +26,7 @@ export const pt = {
         'Display Math': 'Fórmula matemática',
         'HTML Block': 'Bloco HTML',
         'Code Block': 'Bloco de código',
+        'AI Conversation': 'AI Conversation',
         'Quote Block': 'Citação',
         'Order List': 'Lista ordenada',
         'Bullet List': 'Lista com marcadores',

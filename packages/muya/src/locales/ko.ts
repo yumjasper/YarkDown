@@ -26,6 +26,7 @@ export const ko = {
         'Display Math': '수식',
         'HTML Block': 'HTML 블록',
         'Code Block': '코드 블록',
+        'AI Conversation': 'AI Conversation',
         'Quote Block': '인용',
         'Order List': '번호 목록',
         'Bullet List': '글머리 기호 목록',

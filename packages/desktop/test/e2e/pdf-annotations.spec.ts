@@ -187,15 +187,11 @@ test('creates standard annotations, keeps drafts across tabs, roundtrips comment
     await page.getByRole('button', { name: '保存批注', exact: true }).click()
     await expect(page.getByText(/PDF changed on disk/)).toBeVisible()
     expect(readFileSync(copy)).toEqual(external)
-    await app.evaluate(({ dialog }) => {
-      dialog.showMessageBox = async() => ({ response: 2, checkboxChecked: false })
-    })
     await sendIpcToRenderer(app, 'mt::editor-close-tab')
+    await page.getByRole('dialog').getByRole('button', { name: '取消 / Cancel', exact: true }).click()
     await expect(page.locator('.tabs-container li.active')).toContainText('annotated.pdf')
-    await app.evaluate(({ dialog }) => {
-      dialog.showMessageBox = async() => ({ response: 1, checkboxChecked: false })
-    })
     await sendIpcToRenderer(app, 'mt::editor-close-tab')
+    await page.getByRole('dialog').getByRole('button', { name: '不保存 / Discard', exact: true }).click()
     await expect(
       page.locator('.tabs-container li').filter({ hasText: 'annotated.pdf' })
     ).toHaveCount(0)

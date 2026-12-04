@@ -11,7 +11,7 @@ import { onInternalChannel } from '../utils/internalIpc'
 import { viewLayoutChanged } from '../menu/actions/view'
 import configureMenu, { configSettingMenu } from '../menu/templates'
 import { setLanguage } from '../i18n.js'
-import { setPlainTextEditor, isPlainTextEditor } from '../windows/editorMode'
+import { setPlainTextEditor, isPlainTextEditor, setPdfEditor } from '../windows/editorMode'
 import { nativeMenuPosition } from '../utils/menuPosition'
 import type Preference from '../preferences'
 import type Keybindings from '../keyboard/shortcutHandler'
@@ -685,6 +685,7 @@ class AppMenu {
           )
         }
         setPlainTextEditor(window.webContents, plainText)
+        setPdfEditor(window.webContents, pdf)
         entry.plainText = plainText
         entry.pdf = pdf
         this.updateAppMenu()

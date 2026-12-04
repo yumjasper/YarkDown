@@ -74,6 +74,12 @@ export const MENU_CONFIG: IQuickInsertMenuItem[] = [
                 icon: paragraphIcon,
             },
             {
+                title: 'AI Conversation',
+                subTitle: '::: user / ::: assistant',
+                label: 'ai-conversation',
+                icon: quoteIcon,
+            },
+            {
                 title: 'Horizontal Line',
                 subTitle: '---',
                 label: 'thematic-break',

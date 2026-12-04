@@ -1,7 +1,8 @@
 export const en = {
     name: 'en',
     resource: {
-    // tableTools
+        'AI Conversation': 'AI Conversation',
+        // tableTools
         'Insert Row Above': 'Insert Row Above',
         'Insert Row Below': 'Insert Row Below',
         'Remove Row': 'Remove Row',

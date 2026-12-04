@@ -2,6 +2,7 @@ import type { Token } from 'marked';
 import type { IFrontmatterToken, ILexOption, TLexedToken } from './types';
 import { Marked } from 'marked';
 import compatibleTaskList from './compatibleTaskList';
+import aiConversationExtension from './extensions/aiConversation';
 import footnoteExtension from './extensions/footnote';
 import gameExtension from './extensions/game';
 import mathExtension, { doubleBackslashMathExtension, gfmMathExtension, singleBackslashMathExtension } from './extensions/math';
@@ -14,6 +15,9 @@ export function lexBlock(
     src: string,
     options: ILexOption = DEFAULT_OPTIONS,
 ): TLexedToken[] {
+    // blockTokens bypasses Marked's lex() newline normalization; every extension
+    // must consume the same normalized input, including text after a container.
+    src = src.replace(/\r\n?/g, '\n');
     options = Object.assign({}, DEFAULT_OPTIONS, options);
     const { texMathDollars, texMathGfm, texMathSingleBackslash, texMathDoubleBackslash, frontMatter, footnote, multilineBlockquote } = options;
     let tokens: (Token | IFrontmatterToken)[] = [];
@@ -23,6 +27,7 @@ export function lexBlock(
     // any consumer that once passed `texMathDollars: true` would get math parsing forever.
     const m = new Marked();
     m.use(gameExtension());
+    m.use(aiConversationExtension());
 
     if (texMathDollars) {
         m.use(

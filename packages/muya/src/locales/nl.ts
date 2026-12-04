@@ -26,6 +26,7 @@ export const nl = {
         'Display Math': 'Wiskunde weergeven',
         'HTML Block': 'HTML-blok',
         'Code Block': 'Codeblok',
+        'AI Conversation': 'AI Conversation',
         'Quote Block': 'Citaatblok',
         'Order List': 'Genummerde lijst',
         'Bullet List': 'Opsommingslijst',

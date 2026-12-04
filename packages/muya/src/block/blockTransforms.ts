@@ -257,6 +257,11 @@ export function replaceBlockByLabel({ block, muya, label, text = '' }: {
     // instead of dropping a fixed-size
     // table. The picker's callback creates the table at the chosen size, so
     // bail before the in-place empty-table replacement below.
+    if (label === 'ai-conversation') {
+        muya.insertAIConversation({ block, replace: true });
+        return;
+    }
+
     if (label === 'table') {
         showTablePicker(muya, block);
         return;

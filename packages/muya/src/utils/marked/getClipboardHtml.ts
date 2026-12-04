@@ -2,6 +2,7 @@ import type { ILexOption } from './types';
 import { Marked } from 'marked';
 import { EXPORT_DOMPURIFY_CONFIG } from '../../config';
 import { sanitize } from '../index';
+import aiConversationExtension from './extensions/aiConversation';
 import cjkEmStrongExtension from './extensions/cjkEmStrong';
 import footnoteExtension from './extensions/footnote';
 import inlineDiffExtension from './extensions/inlineDiff';
@@ -79,6 +80,7 @@ export function getClipBoardHtml(src: string, options: ILexOption = {}) {
         marked.use(inlineDiffExtension());
 
     marked.use(multilineBlockquoteExtension(multilineBlockquote === true));
+    marked.use(aiConversationExtension());
 
     if (footnote)
         marked.use(footnoteExtension());

@@ -74,6 +74,9 @@
       "promoteHeading": "Promouvoir le titre",
       "demoteHeading": "Rétrograder le titre",
       "table": "Tableau",
+      "aiQuestion": "Insert User Question",
+      "aiAnswer": "Insert AI Answer",
+      "aiConversation": "Insert AI Conversation",
       "codeFences": "Clôtures de code",
       "quoteBlock": "Bloc de citation",
       "mathBlock": "Bloc mathématique",
@@ -1146,5 +1149,23 @@
     "side": "Side",
     "left": "Left",
     "right": "Right"
+  },
+  "updater": {
+    "notAvailableTitle": "Aucune mise à jour disponible",
+    "notAvailable": "YarkText {version} est la version la plus récente.",
+    "availableTitle": "Mise à jour disponible",
+    "available": "YarkText {version} est disponible ({asset}). La télécharger et l’installer maintenant ?",
+    "assetMissing": "La version {version} ne contient pas d’installateur pour cette plateforme.",
+    "checkFailed": "Impossible de vérifier les mises à jour : {message}",
+    "downloadFailed": "Impossible de télécharger la mise à jour : {message}",
+    "downloadedTitle": "Mise à jour téléchargée",
+    "downloaded": "YarkText {version} a été téléchargé.",
+    "installMessage": "Installer YarkText {version} ?",
+    "installDetail": "L’installateur a été enregistré dans {path}. YarkText va se fermer pour permettre le remplacement des fichiers.",
+    "installNow": "Installer maintenant",
+    "installLater": "Plus tard",
+    "installFailed": "Impossible de lancer l’installateur : {message}",
+    "errorTitle": "Échec de la mise à jour",
+    "noPending": "Veuillez vérifier à nouveau les mises à jour avant d’installer."
   }
 }

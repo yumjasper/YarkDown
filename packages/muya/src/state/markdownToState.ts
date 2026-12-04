@@ -46,6 +46,7 @@ const CONTAINER_TOKEN_TYPES = new Set([
     'block-end',
     'blockquote',
     'multilineBlockquote',
+    'aiConversation',
     'list',
     'list_item',
     'footnote',
@@ -113,7 +114,8 @@ export class MarkdownToState {
                 if (
                     parentList[0].length === 0
                     && (
-                        token.tokenType === 'blockquote'
+                        token.tokenType === 'aiConversation'
+                        || token.tokenType === 'blockquote'
                         || token.tokenType === 'multilineBlockquote'
                         || token.tokenType === 'list-item'
                     )
@@ -125,6 +127,19 @@ export class MarkdownToState {
                     parentList[0].push(state);
                 }
                 parentList.shift();
+                break;
+            }
+
+            case 'aiConversation': {
+                state = {
+                    name: 'block-quote',
+                    meta: { conversationRole: token.role },
+                    children: [],
+                };
+                parentList[0].push(state);
+                parentList.unshift(state.children);
+                tokens.unshift({ type: 'block-end', tokenType: 'aiConversation' });
+                tokens.unshift(...(token.tokens as TBlockToken[]));
                 break;
             }
 

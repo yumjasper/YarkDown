@@ -19,7 +19,8 @@ import {
   isDangerousExecutableFile,
   isReadableFile
 } from 'common/filesystem/paths'
-import { checkUpdates, userSetting } from './marktext'
+import { userSetting } from './marktext'
+import { checkUpdates } from '../../updater'
 import { showTabBar } from './view'
 import { COMMANDS } from '../../commands'
 import type { CommandManager } from '../../commands'

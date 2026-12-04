@@ -5,6 +5,7 @@ import type { Listener } from './event/types';
 import type { ILocale } from './i18n/types';
 import type { IReplaceOption, ISearchOption } from './search/types';
 import type { IIndexCursor } from './selection/offsetCursor';
+import type { ISourceOffsetRange } from './selection/sourceRanges';
 import type { IHistorySelection, IPublicCursorInput } from './selection/types';
 import type { ITocItem } from './state/getTOC';
 import type { IBulletListState, IOrderListState, ITableState, ITaskListState, TState } from './state/types';
@@ -13,13 +14,13 @@ import Format from './block/base/format';
 import { canTurnInto, insertBlockBelowByLabel, insertFrontMatterAtStart, replaceBlockByLabel } from './block/blockTransforms';
 import { ScrollPage } from './block/scrollPage';
 import emptyStates from './config/emptyStates';
+
 import {
     CLASS_NAMES,
     DATA_URL_REG,
     MUYA_DEFAULT_OPTIONS,
     URL_REG,
 } from './config/index';
-
 import { Editor } from './editor/index';
 import EventCenter from './event/index';
 import I18n from './i18n/index';
@@ -29,12 +30,14 @@ import {
     locateSentinelOffsets,
     resolveSentinelPaths,
 } from './selection/offsetCursor';
+import { resolveSourceRanges } from './selection/sourceRanges';
 import { isAnyListState, isAtxHeadingState, isCodeBlockState, isSetextHeadingState } from './state/types';
 import { Ui } from './ui/ui';
 import { deepClone } from './utils';
 import { encodeImageSrc } from './utils/image';
 import './assets/styles/blockSyntax.css';
 import './assets/styles/toc.css';
+import './assets/styles/aiConversation.css';
 import './assets/styles/index.css';
 import './assets/styles/inlineSyntax.css';
 import './assets/styles/prismjs/light.theme.css';
@@ -905,6 +908,31 @@ export class Muya {
         dupBlock.lastContentInDescendant()?.setCursor(0, 0, true);
     }
 
+    /** Insert a selected role or a complete pair after the outermost cursor block. */
+    insertAIConversation({ block = this._outmostBlockAtCursor(), replace = false, role }: { block?: Parent | null; replace?: boolean; role?: 'user' | 'assistant' } = {}) {
+        if (!block)
+            return;
+        const { jsonState, history } = this.editor;
+        jsonState.flush();
+        history.cutoff();
+        const states = [
+            { name: 'block-quote' as const, meta: { conversationRole: 'user' as const }, children: [{ name: 'paragraph' as const, text: '在这里粘贴你的问题（支持 Markdown）' }] },
+            { name: 'block-quote' as const, meta: { conversationRole: 'assistant' as const }, children: [{ name: 'paragraph' as const, text: '在这里粘贴 AI 的回答（支持 Markdown）' }] },
+        ];
+        const question = ScrollPage.loadBlock('block-quote').create(this, states[role === 'assistant' ? 1 : 0]);
+        const answer = role ? undefined : ScrollPage.loadBlock('block-quote').create(this, states[1]);
+        if (replace || (block.blockName === 'paragraph' && this._blockLeadingText(block).trim() === ''))
+            block.replaceWith(question);
+        else
+            block.parent!.insertAfter(question, block);
+        if (answer)
+            question.parent!.insertAfter(answer, question);
+        const content = question.firstContentInDescendant();
+        content?.setCursor(0, content.text.length, true);
+        jsonState.flush();
+        history.cutoff();
+    }
+
     /**
      * Insert an empty paragraph relative to the block at the current cursor.
      * @param location Insert `before` or `after` the current block (default `after`).
@@ -1210,6 +1238,16 @@ export class Muya {
             = this.editor.jsonState.getMarkdownFromState(sentinelState);
 
         return locateSentinelOffsets(sentinelMarkdown);
+    }
+
+    /**
+     * Resolve markdown offset ranges onto the rendered document. Each input
+     * range yields the list of DOM Ranges that cover it (one per content block
+     * it spans), so a caller can paint them with the CSS Custom Highlight API
+     * or wrap them in markers without editing the document or moving the caret.
+     */
+    getRenderedRanges(ranges: ISourceOffsetRange[]): Range[][] {
+        return resolveSourceRanges(this, ranges);
     }
 
     /**

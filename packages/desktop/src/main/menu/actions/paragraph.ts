@@ -108,6 +108,18 @@ export const quoteBlock = (win: Win): void => {
   transformEditorElement(win, 'blockquote')
 }
 
+export const aiQuestion = (win: Win): void => {
+  transformEditorElement(win, 'ai-question')
+}
+
+export const aiAnswer = (win: Win): void => {
+  transformEditorElement(win, 'ai-answer')
+}
+
+export const aiConversation = (win: Win): void => {
+  transformEditorElement(win, 'ai-conversation')
+}
+
 export const table = (win: Win): void => {
   transformEditorElement(win, 'table')
 }
@@ -123,6 +135,8 @@ export const increaseHeading = (win: Win): void => {
 // --- Commands -------------------------------------------------------------
 
 export const loadParagraphCommands = (commandManager: CommandManager): void => {
+  commandManager.add(COMMANDS.PARAGRAPH_AI_QUESTION, aiQuestion)
+  commandManager.add(COMMANDS.PARAGRAPH_AI_ANSWER, aiAnswer)
   commandManager.add(COMMANDS.PARAGRAPH_BULLET_LIST, bulletList)
   commandManager.add(COMMANDS.PARAGRAPH_CODE_FENCE, codeFence)
   commandManager.add(COMMANDS.PARAGRAPH_DEGRADE_HEADING, degradeHeading)

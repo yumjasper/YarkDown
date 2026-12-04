@@ -11,6 +11,7 @@
 <script setup lang="ts">
 import { ref, shallowRef, markRaw, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { isPlainTextFile } from '@shared/plainText'
+import { type CommentSelectionRequest, type CommentLocation } from '@shared/markdownComments'
 import { isPdfFile } from '@shared/pdf'
 import { useEditorStore } from '@/store/editor'
 import { usePreferencesStore } from '@/store/preferences'
@@ -385,6 +386,23 @@ const listenChange = (cm: CodeMirror.Editor) => {
   })
   cm.on('changes', saveContent)
 }
+const captureCommentSelection = (payload: unknown) => {
+  const cm = editor.value
+  if (!cm || !sourceCode.value) return
+  const start = cm.indexFromPos(cm.getCursor('from'))
+  const end = cm.indexFromPos(cm.getCursor('to'))
+  ;(payload as CommentSelectionRequest).receive({ source: cm.getValue(), start, end })
+}
+const locateComment = (payload: unknown) => {
+  const cm = editor.value
+  const location = payload as CommentLocation
+  if (!cm || !sourceCode.value || !location.line || !location.endLine) return
+  const start = { line: location.line - 1, ch: (location.column || 1) - 1 }
+  const end = { line: location.endLine - 1, ch: (location.endColumn || 1) - 1 }
+  cm.setSelection(start, end)
+  cm.scrollIntoView({ from: start, to: end }, 60)
+  cm.focus()
+}
 const flushSource = () => {
   if (editor.value && sourceCode.value && currentTab.value?.id === tabId.value) saveContent(editor.value)
 }
@@ -443,6 +461,8 @@ onMounted(() => {
   bus.on('image-action', handleImageAction)
   bus.on('scroll-to-header', handleScrollToHeader)
   bus.on('flush-active-editor', flushSource)
+  bus.on('comments:capture-selection', captureCommentSelection)
+  bus.on('comments:locate', locateComment)
 
   mountCodeMirror(id, codeMirrorConfig, muyaIndexCursor)
 })
@@ -534,6 +554,8 @@ onBeforeUnmount(() => {
   lastSelectionKey = ''
   bus.off('scroll-to-header', handleScrollToHeader)
   bus.off('flush-active-editor', flushSource)
+  bus.off('comments:capture-selection', captureCommentSelection)
+  bus.off('comments:locate', locateComment)
 
   if (editor.value && tabId.value === currentTab.value?.id && !isPlainTextFile(currentTab.value?.filename || '') && !isPdfFile(currentTab.value?.filename || '')) {
     const { cursor, markdown: newMarkdown } = getMarkdownAndCursor(editor.value)

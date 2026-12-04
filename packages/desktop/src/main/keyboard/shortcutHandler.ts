@@ -6,7 +6,8 @@ import log from 'electron-log'
 import { electronLocalshortcut, isValidElectronAccelerator } from '@hfelix/electron-localshortcut'
 import { isFile2 } from 'common/filesystem'
 import { isEqualAccelerator } from 'common/keybinding'
-import { isPlainTextEditor } from '../windows/editorMode'
+import { pdfDefaultKeybindings } from '@shared/pdfShortcuts'
+import { isPlainTextEditor, isPdfEditor } from '../windows/editorMode'
 import { isLinux, isOsx } from '../config'
 import { getKeyboardInfo, keyboardLayoutMonitor, type KeyboardInfo } from '../keyboard'
 import keybindingsDarwin from './keybindingsDarwin'
@@ -38,7 +39,7 @@ class Keybindings {
 
     if (appEnvironment.isDevMode) {
       for (const [id, accelerator] of this.keys) {
-        if (!commandManager.has(id)) {
+        if (!id.startsWith('pdf.') && !commandManager.has(id)) {
           console.error(
             `[DEBUG] Command with id="${id}" isn't available for accelerator="${accelerator}".`
           )
@@ -78,17 +79,56 @@ class Keybindings {
   }
 
   registerEditorKeyHandlers(win: BrowserWindow): void {
+    const registered: string[] = []
     for (const [id, accelerator] of this.keys) {
-      if (accelerator && accelerator.length > 1) {
-        this.registerAccelerator(win, accelerator, () => {
-          if (isPlainTextEditor(win.webContents) && isEqualAccelerator(accelerator, 'Ctrl+G')) {
-            win.webContents.send('mt::editor-edit-action', 'goToLine')
-            return
+      if (
+        !accelerator ||
+        (id.startsWith('pdf.') && !accelerator.includes('+')) ||
+        registered.some((value) => isEqualAccelerator(value, accelerator))
+      )
+        continue
+      registered.push(accelerator)
+      electronLocalshortcut.register(win, accelerator, () => {
+        if (isPdfEditor(win.webContents)) {
+          const match = [...this.keys].find(
+            ([key, value]) =>
+              key.startsWith('pdf.') && value && isEqualAccelerator(value, accelerator)
+          )
+          if (match) {
+            win.webContents.send('mt::pdf-shortcut', match[0].slice(4))
+            return true
           }
-          this.commandManager.execute(id, win)
-        })
-      }
+        }
+        const match = [...this.keys].find(
+          ([key, value]) =>
+            !key.startsWith('pdf.') && value && isEqualAccelerator(value, accelerator)
+        )
+        if (
+          !match ||
+          (isPdfEditor(win.webContents) &&
+            (/^(paragraph|format)\./.test(match[0]) ||
+              [
+                'file.save',
+                'file.save-as',
+                'file.print',
+                'edit.find',
+                'edit.find-next',
+                'edit.find-previous'
+              ].includes(match[0])))
+        )
+          return false
+        if (isPlainTextEditor(win.webContents) && isEqualAccelerator(accelerator, 'Ctrl+G')) {
+          win.webContents.send('mt::editor-edit-action', 'goToLine')
+          return true
+        }
+        this.commandManager.execute(match[0], win)
+        return true
+      })
     }
+    win.webContents.send(
+      'mt::pdf-keybindings',
+      [...this.keys].filter(([id]) => id.startsWith('pdf.'))
+    )
   }
 
   openConfigInFileManager(): void {
@@ -101,11 +141,11 @@ class Keybindings {
 
   getDefaultKeybindings(): Map<string, string> {
     if (isOsx) {
-      return keybindingsDarwin
+      return new Map([...keybindingsDarwin, ...pdfDefaultKeybindings()])
     } else if (isLinux) {
-      return keybindingsLinux
+      return new Map([...keybindingsLinux, ...pdfDefaultKeybindings()])
     }
-    return keybindingsWindows
+    return new Map([...keybindingsWindows, ...pdfDefaultKeybindings()])
   }
 
   /**
@@ -249,7 +289,11 @@ class Keybindings {
           // This is a workaround to unset key bindings that the user used in `keybindings.json` before
           // proper settings. Keep this for now, but add the ID to the users key binding that we show the
           // right bindings in settings.
-          if (isEqualAccelerator(value, userValue)) {
+          if (
+            key !== userKey &&
+            key.startsWith('pdf.') === userKey.startsWith('pdf.') &&
+            isEqualAccelerator(value, userValue)
+          ) {
             // Unset default key
             accelerators.set(key, '')
 

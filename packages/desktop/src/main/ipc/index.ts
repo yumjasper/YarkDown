@@ -13,7 +13,9 @@ import { registerDialogHandlers } from './dialog'
 import { registerDiagramHandlers } from './diagram'
 import { registerPdfHandlers } from './pdf'
 import { registerReadingHandlers } from './reading'
+import { registerMarkdownCommentHandlers } from './markdownComments'
 import { registerRendererConfirmHandlers } from '../utils/rendererConfirm'
+import { registerUpdaterIpc } from '../updater'
 
 export const registerSandboxIpcHandlers = (): void => {
   registerBootInfo()
@@ -30,5 +32,7 @@ export const registerSandboxIpcHandlers = (): void => {
   registerDiagramHandlers()
   registerPdfHandlers()
   registerReadingHandlers()
+  registerMarkdownCommentHandlers()
   registerRendererConfirmHandlers()
+  registerUpdaterIpc()
 }

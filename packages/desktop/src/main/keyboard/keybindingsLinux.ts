@@ -51,6 +51,8 @@ const keybindings: Map<string, string> = new Map([
   ['edit.screenshot', ''], // macOS only
 
   // Paragraph menu
+  ['paragraph.ai-question', 'Alt+Q'],
+  ['paragraph.ai-answer', 'Alt+A'],
   ['paragraph.heading-1', 'Ctrl+Alt+1'],
   ['paragraph.heading-2', 'Ctrl+Alt+2'],
   ['paragraph.heading-3', 'Ctrl+Alt+3'],

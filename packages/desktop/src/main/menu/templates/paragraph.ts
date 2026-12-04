@@ -102,6 +102,29 @@ export default function(
         }
       },
       {
+        id: 'aiQuestionMenuItem',
+        label: t('menu.paragraph.aiQuestion'),
+        accelerator: keybindings.getAccelerator('paragraph.ai-question') ?? undefined,
+        click(_menuItem, focusedWindow) {
+          actions.aiQuestion(focusedWindow as BrowserWindow | undefined)
+        }
+      },
+      {
+        id: 'aiAnswerMenuItem',
+        label: t('menu.paragraph.aiAnswer'),
+        accelerator: keybindings.getAccelerator('paragraph.ai-answer') ?? undefined,
+        click(_menuItem, focusedWindow) {
+          actions.aiAnswer(focusedWindow as BrowserWindow | undefined)
+        }
+      },
+      {
+        id: 'aiConversationMenuItem',
+        label: t('menu.paragraph.aiConversation'),
+        click(_menuItem, focusedWindow) {
+          actions.aiConversation(focusedWindow as BrowserWindow | undefined)
+        }
+      },
+      {
         id: 'codeFencesMenuItem',
         label: t('menu.paragraph.codeFences'),
         type: 'checkbox',

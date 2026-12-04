@@ -2,6 +2,7 @@ import type { Filter, Node } from 'turndown';
 import * as turndownPluginGfm from 'joplin-turndown-plugin-gfm';
 import TurndownService from 'turndown';
 import { identity, isHTMLElement, isHTMLInputElement } from '../../utils';
+import { conversationMarkdown } from '../marked/extensions/aiConversation';
 
 const DEFAULT_KEEPS: Filter = ['u', 'mark', 'ruby', 'rt', 'sub', 'sup'];
 
@@ -272,6 +273,19 @@ export function usePluginsAddRules(turndownService: TurndownService) {
         },
         replacement(content: string) {
             return `$$\n${content}\n$$`;
+        },
+    });
+
+    turndownService.addRule('aiConversationLabel', {
+        filter: node => isHTMLElement(node) && node.classList.contains('mu-ai-message-label'),
+        replacement: () => '',
+    });
+    turndownService.addRule('aiConversation', {
+        filter: node => isHTMLElement(node) && node.classList.contains('mu-ai-message')
+            && (node.classList.contains('mu-ai-message-user') || node.classList.contains('mu-ai-message-assistant')),
+        replacement(content, node) {
+            const role = isHTMLElement(node) && node.classList.contains('mu-ai-message-user') ? 'user' : 'assistant';
+            return `\n\n${conversationMarkdown(role, content.trim())}\n`;
         },
     });
 

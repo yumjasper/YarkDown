@@ -26,6 +26,7 @@ export const ja = {
         'Display Math': '数式',
         'HTML Block': 'HTMLブロック',
         'Code Block': 'コードブロック',
+        'AI Conversation': 'AI Conversation',
         'Quote Block': '引用',
         'Order List': '秩序リスト',
         'Bullet List': '無秩序リスト',

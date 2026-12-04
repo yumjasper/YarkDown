@@ -32,20 +32,15 @@ test('a locked Windows PDF can be saved as a copy without losing the original or
     await expect(page.locator('.pdf-action-feedback')).toContainText('修改已应用')
     await expect(page.getByRole('button', { name: '应用修改', exact: true })).toHaveText('✓ 已应用')
     await app.evaluate(({ dialog }, target) => {
-      dialog.showMessageBox = async() => {
-        ;(globalThis as unknown as { pdfLockPrompted: boolean }).pdfLockPrompted = true
-        return { response: 0, checkboxChecked: false }
-      }
       dialog.showSaveDialog = async() => ({ canceled: false, filePath: target })
     }, copy)
     lock = await open(filename, 'r')
     await page.getByRole('button', { name: '保存批注', exact: true }).click()
+    const prompt = page.getByRole('dialog')
+    await expect(prompt).toContainText('PDF write failed')
+    await prompt.getByRole('button', { name: '另存为副本 / Save a copy', exact: true }).click()
     await expect(page.locator('.tabs-container li.active')).toContainText('批注副本.pdf')
-    expect(
-      await app.evaluate(
-        () => (globalThis as unknown as { pdfLockPrompted: boolean }).pdfLockPrompted
-      )
-    ).toBe(true)
+    await expect(page.locator('.tabs-container li').filter({ hasText: '锁定的 PDF.pdf' })).toHaveClass(/unsaved/)
     expect(await readFile(filename)).toEqual(original)
     const saved = await PDFDocument.load(await readFile(copy))
     const annotations = saved.getPage(0).node.Annots()?.asArray() || []

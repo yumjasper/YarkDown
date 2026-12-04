@@ -218,10 +218,9 @@ export class ParagraphQuickInsertMenu extends BaseScrollFloat {
         const menuConfig = deepClone(MENU_CONFIG);
 
         if (!canInsertFrontMatter) {
-            menuConfig
-                .find(menu => menu.name === 'basic blocks')
-                ?.children
-                .splice(2, 1);
+            const basic = menuConfig.find(menu => menu.name === 'basic blocks');
+            if (basic)
+                basic.children = basic.children.filter(child => child.label !== 'frontmatter');
         }
 
         for (const menu of menuConfig)

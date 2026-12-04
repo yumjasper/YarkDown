@@ -1,51 +1,59 @@
 <template>
   <div class="editor-with-tabs">
     <tabs v-show="showTabBar" />
-    <div
-      class="container"
-      :class="{ 'has-minimap': preferences.minimapEnabled && !pdf && !plainText, 'minimap-left': preferences.minimapSide === 'left' }"
-      :style="{ '--minimap-width': `${Math.min(160, Math.max(60, preferences.minimapMaxColumn * preferences.minimapScale))}px` }"
-      @contextmenu.capture="!pdf && handleScrollContextMenu($event)"
-    >
-      <editor
-        v-if="hasMarkdown"
-        v-show="!plainText && !pdf"
-        v-ui-motion="!sourceCode && !plainText && !pdf"
-        :markdown="markdown"
-        :cursor="cursor"
-        :text-direction="textDirection"
-        :platform="platform"
-        @ready="editorMounted"
-      />
-      <source-code
-        v-if="sourceCode && renderedReady && !plainText && !pdf"
-        v-ui-motion.appear="sourceCode"
-        :markdown="markdown"
-        :muya-index-cursor="muyaIndexCursor"
-        :text-direction="textDirection"
-      />
-      <plain-text-editor
-        v-if="hasPlainText"
-        v-show="plainText"
-        v-ui-motion.appear="plainText"
-        :active="plainText"
-      />
-      <editor-minimap
-        v-if="preferences.minimapEnabled && !pdf && !plainText"
-        :plain-text="plainText"
-        :source-code="sourceCode"
-      />
-      <pdf-reader
-        v-if="pdf && currentFile && pdfEnabled"
-        :key="currentFile.id"
-        :file="currentFile"
-      />
-      <p
-        v-if="pdf && !pdfEnabled"
-        role="status"
+    <div class="editor-comment-layout">
+      <div
+        class="container"
+        :class="{ 'has-minimap': preferences.minimapEnabled && !pdf && !plainText, 'minimap-left': preferences.minimapSide === 'left' }"
+        :style="{ '--minimap-width': `${Math.min(160, Math.max(60, preferences.minimapMaxColumn * preferences.minimapScale))}px` }"
+        @contextmenu.capture="!pdf && handleScrollContextMenu($event)"
       >
-        {{ t('menu.file.open') }}：PDF 阅读器未安装，请重新运行安装程序并勾选“同时安装 PDF 阅读器”。
-      </p>
+        <editor
+          v-if="hasMarkdown"
+          v-show="!plainText && !pdf"
+          v-ui-motion="!sourceCode && !plainText && !pdf"
+          :markdown="markdown"
+          :cursor="cursor"
+          :text-direction="textDirection"
+          :platform="platform"
+          @ready="editorMounted"
+        />
+        <source-code
+          v-if="sourceCode && renderedReady && !plainText && !pdf"
+          v-ui-motion.appear="sourceCode"
+          :markdown="markdown"
+          :muya-index-cursor="muyaIndexCursor"
+          :text-direction="textDirection"
+        />
+        <plain-text-editor
+          v-if="hasPlainText"
+          v-show="plainText"
+          v-ui-motion.appear="plainText"
+          :active="plainText"
+        />
+        <editor-minimap
+          v-if="preferences.minimapEnabled && !pdf && !plainText"
+          :plain-text="plainText"
+          :source-code="sourceCode"
+        />
+        <pdf-reader
+          v-if="pdf && currentFile && pdfEnabled"
+          :key="currentFile.id"
+          :file="currentFile"
+        />
+        <p
+          v-if="pdf && !pdfEnabled"
+          role="status"
+        >
+          {{ t('menu.file.open') }}：PDF 阅读器未安装，请重新运行安装程序并勾选“同时安装 PDF 阅读器”。
+        </p>
+      </div>
+      <markdown-comments
+        v-if="commentsStore.visible && currentFile && !pdf && !plainText"
+        :key="currentFile.id + currentFile.pathname"
+        :file="currentFile"
+        @close="commentsStore.visible = false"
+      />
     </div>
     <bottom-toolbar
       v-if="!plainText && !pdf"
@@ -96,6 +104,24 @@
           </svg>
         </button>
       </div>
+      <button
+        class="md-comments-toggle"
+        type="button"
+        :aria-pressed="commentsStore.visible"
+        :title="locale.startsWith('zh') ? `正文批注与 Agent 问答（${commentShortcutLabel}）` : `Comment on the text and ask an Agent (${commentShortcutLabel})`"
+        @mousedown.prevent
+        @click="toggleComments"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        ><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /><path d="M7 8h10M7 12h7" /></svg>
+        {{ commentLabel }}
+        <span
+          v-if="openCommentCount"
+          class="md-comments-count"
+        >{{ openCommentCount }}</span>
+      </button>
       <div class="editor-status-bar-tail">
         <export-progress />
         <word-counter
@@ -114,11 +140,12 @@
 
 <script setup lang="ts">
 import { vUiMotion } from '@/util/uiMotion'
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isPdfFile } from '@shared/pdf'
 import { useI18n } from 'vue-i18n'
 import { isPlainTextFile } from '@shared/plainText'
 import { usePreferencesStore } from '@/store/preferences'
+import { useMarkdownCommentsStore } from '@/store/markdownComments'
 const EditorMinimap = defineAsyncComponent(() => import('../minimap/index.vue'))
 import bus from '@/bus'
 import { handleScrollContextMenu } from '@/contextMenu/minimap'
@@ -149,13 +176,46 @@ const props = defineProps<{
   textDirection: string
   platform: string
 }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const MarkdownComments = defineAsyncComponent(() => import('./markdownComments.vue'))
+const commentsStore = useMarkdownCommentsStore()
+const commentLabel = computed(() => locale.value.startsWith('zh') ? '批注' : 'Comments')
+const openCommentCount = computed(() => commentsStore.data.threads.filter(thread => thread.status === 'open').length)
+const toggleComments = () => {
+  if (commentsStore.visible) {
+    commentsStore.visible = false
+
+    return
+  }
+
+  // `openComposer` seeds the compose box from a live document selection; with no
+  // selection it is a no-op, so the panel still opens in browse mode.
+  commentsStore.openComposer()
+  commentsStore.visible = true
+}
+const commentShortcutLabel = computed(() => props.platform === 'linux' ? 'Ctrl+Alt+Shift+M' : 'Ctrl+Alt+M')
+const commentShortcut = (event: KeyboardEvent) => {
+  // `Command+Option+M` is already taken by the math formula command on macOS, so
+  // the comment shortcut always uses Control. Linux binds Ctrl+Alt+M to math
+  // formula, so it gets Shift there. AltGr reports as Ctrl+Alt on Windows/Linux;
+  // that is character input, never a shortcut.
+  if (event.getModifierState?.('AltGraph')) return
+  const wantsShift = props.platform === 'linux'
+  if (event.shiftKey !== wantsShift) return
+  if (event.ctrlKey && event.altKey && !event.metaKey && event.key.toLowerCase() === 'm' && !pdf.value && !plainText.value) {
+    event.preventDefault()
+    toggleComments()
+  }
+}
+onMounted(() => window.addEventListener('keydown', commentShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', commentShortcut))
 const setSourceMode = (value: boolean): void => {
   if (props.sourceCode !== value) bus.emit('view:toggle-view-entry', 'sourceCode')
 }
 
 const { currentFile, selectionWordCount } = storeToRefs(useEditorStore())
 const PdfReader = defineAsyncComponent(() => import('./pdfReader.vue'))
+watch(() => currentFile.value?.id, () => { commentsStore.activeThreadId = '' })
 const pdfEnabled = window.electron.pdfEnabled
 const pdf = computed(() => isPdfFile(currentFile.value?.filename || ''))
 const plainText = computed(() => isPlainTextFile(currentFile.value?.filename || ''))
@@ -204,13 +264,25 @@ watch(() => [currentFile.value?.id, plainText.value] as const, ([id, plain], [ol
   margin: 4px 6px 6px 4px;
   border: 1px solid var(--editorColor10);
   border-radius: var(--shell-panel-radius);
-  & > .container {
-    position: relative;
+  & > .editor-comment-layout {
+    display: flex;
     flex: 1;
     min-height: 0;
     overflow: hidden;
   }
+  & .container {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
 }
+.md-comments-toggle { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 3px 8px; border-radius: 5px; color: var(--editorColor); background: transparent; cursor: pointer; }
+.md-comments-toggle:hover, .md-comments-toggle[aria-pressed="true"] { background: var(--editorColor04); }
+.md-comments-toggle:focus-visible { outline: 2px solid var(--themeColor); }
+.md-comments-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.md-comments-count { min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--themeColor); color: var(--editorBgColor); font-size: 10px; font-weight: 600; line-height: 15px; text-align: center; box-sizing: border-box; }
 .editor-status-bar {
   flex: none;
   height: 28px;

@@ -91,6 +91,9 @@
       "promoteHeading": "Promote Heading",
       "demoteHeading": "Demote Heading",
       "table": "Table",
+      "aiQuestion": "Insert User Question",
+      "aiAnswer": "Insert AI Answer",
+      "aiConversation": "Insert AI Conversation",
       "codeFences": "Code Fences",
       "quoteBlock": "Quote Block",
       "mathBlock": "Math Block",
@@ -1146,5 +1149,23 @@
     "side": "Side",
     "left": "Left",
     "right": "Right"
+  },
+  "updater": {
+    "notAvailableTitle": "No update available",
+    "notAvailable": "YarkText {version} is the latest version.",
+    "availableTitle": "Update available",
+    "available": "YarkText {version} is available ({asset}). Download and install it now?",
+    "assetMissing": "Release {version} has no installer for this platform.",
+    "checkFailed": "Could not check for updates: {message}",
+    "downloadFailed": "Could not download the update: {message}",
+    "downloadedTitle": "Update downloaded",
+    "downloaded": "YarkText {version} has been downloaded.",
+    "installMessage": "Install YarkText {version}?",
+    "installDetail": "The installer was saved to {path}. YarkText will close so the update can replace its files.",
+    "installNow": "Install now",
+    "installLater": "Later",
+    "installFailed": "Could not start the installer: {message}",
+    "errorTitle": "Update failed",
+    "noPending": "Please check for updates again before installing."
   }
 }

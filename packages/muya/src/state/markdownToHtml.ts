@@ -2,6 +2,7 @@ import type { Muya } from '../muya';
 import githubMarkdownCss from 'github-markdown-css/github-markdown-light.css?inline';
 import katexCss from 'katex/dist/katex.css?inline';
 import prismCss from 'prismjs/themes/prism.css?inline';
+import aiConversationStyle from '../assets/styles/aiConversation.css?inline';
 import exportStyle from '../assets/styles/exportStyle.css?inline';
 import { EXPORT_DOMPURIFY_CONFIG } from '../config';
 import { isHTMLElement, sanitize, unescapeHTML } from '../utils';
@@ -281,6 +282,11 @@ export class MarkdownToHtml {
             = document.createElement('div'));
         exportContainer.classList.add('mu-render-container');
         exportContainer.innerHTML = html;
+        if (exportContainer.querySelector('.mu-ai-message')) {
+            const style = document.createElement('style');
+            style.textContent = aiConversationStyle;
+            exportContainer.prepend(style);
+        }
         document.body.appendChild(exportContainer);
 
         let result: string;

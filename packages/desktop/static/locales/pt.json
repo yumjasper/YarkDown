@@ -74,6 +74,9 @@
       "promoteHeading": "Promover Cabeçalho",
       "demoteHeading": "Rebaixar Cabeçalho",
       "table": "Tabela",
+      "aiQuestion": "Insert User Question",
+      "aiAnswer": "Insert AI Answer",
+      "aiConversation": "Insert AI Conversation",
       "codeFences": "Blocos de Código",
       "quoteBlock": "Bloco de Citação",
       "mathBlock": "Bloco Matemático",
@@ -1146,5 +1149,23 @@
     "side": "Side",
     "left": "Left",
     "right": "Right"
+  },
+  "updater": {
+    "notAvailableTitle": "Nenhuma atualização disponível",
+    "notAvailable": "YarkText {version} é a versão mais recente.",
+    "availableTitle": "Atualização disponível",
+    "available": "YarkText {version} está disponível ({asset}). Baixar e instalar agora?",
+    "assetMissing": "A versão {version} não tem instalador para esta plataforma.",
+    "checkFailed": "Não foi possível verificar atualizações: {message}",
+    "downloadFailed": "Não foi possível baixar a atualização: {message}",
+    "downloadedTitle": "Atualização baixada",
+    "downloaded": "YarkText {version} foi baixado.",
+    "installMessage": "Instalar o YarkText {version}?",
+    "installDetail": "O instalador foi salvo em {path}. O YarkText será fechado para que os arquivos possam ser substituídos.",
+    "installNow": "Instalar agora",
+    "installLater": "Depois",
+    "installFailed": "Não foi possível iniciar o instalador: {message}",
+    "errorTitle": "Falha na atualização",
+    "noPending": "Verifique novamente se há atualizações antes de instalar."
   }
 }

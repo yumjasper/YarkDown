@@ -1,7 +1,8 @@
 export const zhTW = {
     name: 'zh-TW',
     resource: {
-    // tableTools
+        'AI Conversation': 'AI 對話',
+        // tableTools
         'Insert Row Above': '在上方插入列',
         'Insert Row Below': '在下方插入列',
         'Remove Row': '刪除所在列',

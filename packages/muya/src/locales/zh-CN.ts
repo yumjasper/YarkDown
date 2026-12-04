@@ -1,7 +1,8 @@
 export const zhCN = {
     name: 'zh-CN',
     resource: {
-    // tableTools
+        'AI Conversation': 'AI 对话',
+        // tableTools
         'Insert Row Above': '上面插入行',
         'Insert Row Below': '下面插入行',
         'Remove Row': '删除所在行',

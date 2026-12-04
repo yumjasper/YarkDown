@@ -238,9 +238,12 @@ export const useEditorStore = defineStore('editor', {
             annotations: deepClone(file.pdfAnnotations || []), formValues: deepClone(file.pdfFormValues || []), copy
           })
           if (!result) return false
-          file.pdfFormValues = []
-          this.SET_PDF_ANNOTATIONS(file.id, [], result.pathname !== file.pathname ? undefined : result.hash)
-          bus.emit('pdf-saved', { id: file.id })
+          const savedCopy = result.pathname !== file.pathname
+          bus.emit('pdf-saved', { id: file.id, copy: savedCopy })
+          if (!savedCopy) {
+            file.pdfFormValues = []
+            this.SET_PDF_ANNOTATIONS(file.id, [], result.hash)
+          }
           if (result.pathname !== file.pathname) window.electron.ipcRenderer.send('mt::open-file', result.pathname, {})
           return true
         } catch (error) {

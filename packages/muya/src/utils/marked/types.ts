@@ -1,4 +1,5 @@
 import type { MarkedToken, Tokens } from 'marked';
+import type { IConversationToken } from './extensions/aiConversation';
 import type { IMultilineBlockquoteToken } from './extensions/multilineBlockquote';
 
 export interface ILexOption {
@@ -64,7 +65,7 @@ export interface IGameDirectiveToken {
 
 export interface IBlockEndToken {
     type: 'block-end';
-    tokenType: 'blockquote' | 'multilineBlockquote' | 'list' | 'list-item' | 'footnote';
+    tokenType: 'aiConversation' | 'blockquote' | 'multilineBlockquote' | 'list' | 'list-item' | 'footnote';
 }
 
 // Tokens the lexer (lexBlock) emits. Replace marked's default
@@ -75,7 +76,8 @@ export interface IBlockEndToken {
 // to `Tokens.Table` instead of `Tokens.Table | Tokens.Generic` — the
 // latter would poison field access with the Generic's `[index: string]: any`.
 export type TLexedToken
-    = | IGameDirectiveToken
+    = | IConversationToken
+        | IGameDirectiveToken
         | Exclude<MarkedToken, Tokens.Heading | Tokens.List | Tokens.ListItem>
         | Heading
         | ListToken

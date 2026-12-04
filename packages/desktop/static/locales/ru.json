@@ -74,6 +74,9 @@
       "promoteHeading": "Повысить уровень заголовка",
       "demoteHeading": "Понизить уровень заголовка",
       "table": "Таблица",
+      "aiQuestion": "Insert User Question",
+      "aiAnswer": "Insert AI Answer",
+      "aiConversation": "Insert AI Conversation",
       "codeFences": "Блоки кода",
       "quoteBlock": "Цитата",
       "mathBlock": "Блок формул",
@@ -1146,5 +1149,23 @@
     "side": "Side",
     "left": "Left",
     "right": "Right"
+  },
+  "updater": {
+    "notAvailableTitle": "Обновлений нет",
+    "notAvailable": "YarkText {version} — последняя версия.",
+    "availableTitle": "Доступно обновление",
+    "available": "Доступен YarkText {version} ({asset}). Скачать и установить сейчас?",
+    "assetMissing": "В версии {version} нет установщика для этой платформы.",
+    "checkFailed": "Не удалось проверить обновления: {message}",
+    "downloadFailed": "Не удалось скачать обновление: {message}",
+    "downloadedTitle": "Обновление загружено",
+    "downloaded": "YarkText {version} загружен.",
+    "installMessage": "Установить YarkText {version}?",
+    "installDetail": "Установщик сохранён в {path}. YarkText будет закрыт, чтобы заменить файлы.",
+    "installNow": "Установить сейчас",
+    "installLater": "Позже",
+    "installFailed": "Не удалось запустить установщик: {message}",
+    "errorTitle": "Не удалось обновить",
+    "noPending": "Перед установкой проверьте обновления ещё раз."
   }
 }
