@@ -1151,6 +1151,8 @@
     "right": "Right"
   },
   "updater": {
+    "agreeUpgrade": "Upgraden",
+    "downloadingTitle": "Update downloaden",
     "notAvailableTitle": "Geen update beschikbaar",
     "notAvailable": "YarkText {version} is de nieuwste versie.",
     "availableTitle": "Update beschikbaar",

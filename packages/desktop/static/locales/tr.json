@@ -1151,6 +1151,8 @@
     "right": "Right"
   },
   "updater": {
+    "agreeUpgrade": "Güncelle",
+    "downloadingTitle": "Güncelleme indiriliyor",
     "notAvailableTitle": "Güncelleme yok",
     "notAvailable": "YarkText {version} en son sürümdür.",
     "availableTitle": "Güncelleme mevcut",

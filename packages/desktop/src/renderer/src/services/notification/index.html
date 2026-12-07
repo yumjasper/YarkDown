@@ -17,11 +17,14 @@
     </div>
     <div class="body">
       <div class="left-text">{{message}}</div>
-      <div class="confirm icon-wrapper">
-        <svg class="icon" aria-hidden="true">
-          <use xlink:href="#icon-confirm"></use>
-        </svg>
-      </div>
+    </div>
+    <div class="notice-actions" hidden>
+      <button type="button" class="confirm"></button>
+      <button type="button" class="cancel"></button>
+    </div>
+    <div class="notice-progress" hidden>
+      <progress max="100"></progress>
+      <span class="progress-label" role="status"></span>
     </div>
   </div>
 </div>

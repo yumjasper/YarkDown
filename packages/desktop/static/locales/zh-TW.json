@@ -1151,6 +1151,8 @@
     "right": "右侧"
   },
   "updater": {
+    "agreeUpgrade": "同意升級",
+    "downloadingTitle": "正在下載更新",
     "notAvailableTitle": "已是最新版本",
     "notAvailable": "YarkText {version} 已是最新版本。",
     "availableTitle": "發現新版本",

@@ -2,6 +2,7 @@ import template from './index.html?raw'
 import { getUniqueId } from '../../util'
 import { sanitize, EXPORT_DOMPURIFY_CONFIG } from '../../util/dompurify'
 import './index.css'
+import { t } from '../../i18n'
 
 export type NotificationType = 'primary' | 'error' | 'warning' | 'info'
 
@@ -33,6 +34,16 @@ export interface NotifyOptions {
   message?: string
   type?: NotificationType
   showConfirm?: boolean
+  confirmLabel?: string
+  cancelLabel?: string
+  showClose?: boolean
+  progress?: number | null
+  progressLabel?: string
+}
+
+export interface NotificationHandle extends Promise<void> {
+  updateProgress(value: number | null, label: string): void
+  close(): void
 }
 
 interface NoticeCacheEntry {
@@ -43,7 +54,7 @@ interface NotificationService {
   name: string
   noticeCache: Record<string, NoticeCacheEntry>
   clear(): void
-  notify(opts: NotifyOptions): Promise<void>
+  notify(opts: NotifyOptions): NotificationHandle
 }
 
 const notification: NotificationService = {
@@ -59,8 +70,13 @@ const notification: NotificationService = {
     title = '',
     message = '',
     type = 'primary', // primary, error, warning or info
-    showConfirm = false
-  }: NotifyOptions): Promise<void> {
+    showConfirm = false,
+    confirmLabel = t('common.ok'),
+    cancelLabel = t('common.cancel'),
+    showClose = true,
+    progress,
+    progressLabel = ''
+  }: NotifyOptions): NotificationHandle {
     let rs: (() => void) | undefined
     let rj: (() => void) | undefined
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -74,12 +90,29 @@ const notification: NotificationService = {
     const contentContainer = noticeContainer.querySelector('.content') as HTMLElement
     const fluent = noticeContainer.querySelector('.fluent') as HTMLElement
     const close = noticeContainer.querySelector('.close') as HTMLElement
+    const cancel = noticeContainer.querySelector('.cancel') as HTMLButtonElement
+    const actions = noticeContainer.querySelector('.notice-actions') as HTMLElement
+    const progressContainer = noticeContainer.querySelector('.notice-progress') as HTMLElement
+    const progressBar = progressContainer.querySelector('progress') as HTMLProgressElement
+    const progressText = progressContainer.querySelector('.progress-label') as HTMLElement
+    close.style.display = showClose ? '' : 'none'
+    const updateProgress = (value: number | null, label: string): void => {
+      progressContainer.hidden = false
+      if (value === null) progressBar.removeAttribute('value')
+      else progressBar.value = Math.max(0, Math.min(100, value))
+      progressBar.setAttribute('aria-label', title)
+      progressText.textContent = label
+    }
+    if (progress !== undefined) updateProgress(progress, progressLabel)
     const { offsetHeight } = noticeContainer
     let target: HTMLElement = noticeContainer
 
     if (showConfirm) {
       noticeContainer.classList.add('mt-confirm')
       target = noticeContainer.querySelector('.confirm') as HTMLElement
+      target.textContent = confirmLabel
+      cancel.textContent = cancelLabel
+      actions.hidden = false
     }
 
     noticeContainer.classList.add(TYPE_HASH[type])
@@ -130,7 +163,8 @@ const notification: NotificationService = {
       event.preventDefault()
       event.stopPropagation()
       remove()
-      if (rj) rj()
+      if (showConfirm) rj?.()
+      else rs?.()
     }
 
     // Newest on top, and the whole stack above every overlay in the app — a
@@ -149,7 +183,11 @@ const notification: NotificationService = {
       }
     }
 
+    let removed = false
     const remove = (): void => {
+      if (removed) return
+      removed = true
+      if (timer) clearTimeout(timer)
       fluent.style.filter = 'blur(10px)'
       fluent.style.opacity = '0'
       fluent.style.height = noticeContainer.offsetHeight * 5 + 'px'
@@ -163,6 +201,7 @@ const notification: NotificationService = {
         noticeContainer.removeEventListener('mouseleave', mouseleaveHandler)
         target.removeEventListener('click', clickHandler)
         close.removeEventListener('click', closeHandler)
+        cancel.removeEventListener('click', closeHandler)
         noticeContainer.remove()
         rePositionNotices()
         if (notification.noticeCache[id]) {
@@ -175,8 +214,9 @@ const notification: NotificationService = {
 
     noticeContainer.addEventListener('mousemove', mousemoveHandler)
     noticeContainer.addEventListener('mouseleave', mouseleaveHandler)
-    target.addEventListener('click', clickHandler)
+    if (showConfirm || progress === undefined) target.addEventListener('click', clickHandler)
     close.addEventListener('click', closeHandler)
+    cancel.addEventListener('click', closeHandler)
 
     setTimeout(() => {
       bgNotice.style.width = noticeContainer.offsetWidth * 3.5 + 'px'
@@ -188,10 +228,19 @@ const notification: NotificationService = {
 
     document.body.prepend(noticeContainer, document.body.firstChild as Node)
 
-    return new Promise<void>((resolve, reject) => {
-      rs = resolve
-      rj = reject
-    })
+    return Object.assign(
+      new Promise<void>((resolve, reject) => {
+        rs = resolve
+        rj = reject
+      }),
+      {
+        updateProgress,
+        close: () => {
+          remove()
+          rs?.()
+        }
+      }
+    )
   }
 }
 

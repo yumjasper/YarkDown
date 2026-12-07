@@ -316,6 +316,7 @@ export interface IpcMainEventChannels {
   'language-changed': [language: string]
   'mt::UPDATE_AVAILABLE': [info?: unknown]
   'mt::UPDATE_DOWNLOADED': [info?: unknown]
+  'mt::UPDATE_DOWNLOAD_PROGRESS': [progress: { received: number; total: number }]
   'mt::UPDATE_ERROR': [error: unknown]
   'mt::UPDATE_NOT_AVAILABLE': [info?: unknown]
   'mt::about-dialog': []

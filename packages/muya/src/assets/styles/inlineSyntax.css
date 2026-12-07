@@ -265,6 +265,7 @@ del.mu-inline-diff-deletion {
 /* Long formulas scroll within the text column. Its width can be a percentage,
    so use the laid-out container width rather than the preference value. */
 .mu-math > .mu-math-render {
+    box-sizing: border-box;
     max-width: 100cqw;
     overflow: auto hidden;
 

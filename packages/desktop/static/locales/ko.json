@@ -1151,6 +1151,8 @@
     "right": "Right"
   },
   "updater": {
+    "agreeUpgrade": "업데이트",
+    "downloadingTitle": "업데이트 다운로드 중",
     "notAvailableTitle": "최신 버전입니다",
     "notAvailable": "YarkText {version}은(는) 최신 버전입니다.",
     "availableTitle": "업데이트가 있습니다",

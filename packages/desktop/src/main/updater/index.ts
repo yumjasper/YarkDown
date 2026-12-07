@@ -114,9 +114,16 @@ const askToInstall = async(win: BrowserWindow | null, filePath: string): Promise
 const downloadAndInstall = async(win: BrowserWindow | null, asset: ReleaseAsset): Promise<void> => {
   const destination = path.join(app.getPath('temp'), 'yarktext-update', asset.name)
   try {
+    let lastProgressAt = 0
+    send(win, 'mt::UPDATE_DOWNLOAD_PROGRESS', { received: 0, total: asset.size ?? 0 })
     await downloadReleaseAsset(asset, destination, (received, total) => {
-      if (total > 0 && win && !win.isDestroyed()) {
-        win.setProgressBar(Math.min(received / total, 1))
+      if (win && !win.isDestroyed()) {
+        win.setProgressBar(total > 0 ? Math.min(received / total, 1) : 2)
+      }
+      const now = Date.now()
+      if (now - lastProgressAt >= 100 || (total > 0 && received >= total)) {
+        lastProgressAt = now
+        send(win, 'mt::UPDATE_DOWNLOAD_PROGRESS', { received, total })
       }
     })
     if (win && !win.isDestroyed()) win.setProgressBar(-1)

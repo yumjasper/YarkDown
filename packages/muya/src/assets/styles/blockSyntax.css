@@ -750,6 +750,14 @@ figure.mu-math-block .mu-math-preview .katex-display {
     overflow: auto hidden;
 }
 
+/* Centering an oversized inline box can place its start outside the scroll
+   origin. Give the formula its intrinsic width inside the scroll viewport. */
+figure.mu-math-block .mu-math-preview .katex-display > .katex,
+.mu-math > .mu-math-render .katex-display > .katex {
+    width: max-content;
+    min-width: 100%;
+}
+
 figure.mu-math-block .mu-math-preview .katex-display::-webkit-scrollbar {
     display: block;
     width: 3px;

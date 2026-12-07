@@ -75,13 +75,6 @@
         box-sizing: border-box;
         width: 100%;
       }
-      & .confirm {
-        display: none;
-        margin-left: 7px;
-        width: 30px;
-        height: 30px;
-        cursor: pointer;
-      }
     }
   }
 
@@ -149,11 +142,52 @@
     }
   }
 }
-.mt-notification.mt-confirm .content .body {
-  & .left-text {
-    width: calc(100% - 45px);
-  }
-  & .confirm {
-    display: flex;
-  }
+.mt-notification .notice-actions {
+  display: flex;
+  gap: 8px;
+  padding: 4px 10px 10px;
+}
+
+.mt-notification .notice-actions[hidden],
+.mt-notification .notice-progress[hidden] {
+  display: none;
+}
+
+.mt-notification .notice-actions button {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.mt-notification .notice-actions .confirm {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.mt-notification .notice-actions button:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.mt-notification .notice-actions button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.mt-notification .notice-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 10px 12px;
+  font-size: 12px;
+}
+
+.mt-notification .notice-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: currentColor;
 }

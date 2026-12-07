@@ -1151,6 +1151,8 @@
     "right": "Right"
   },
   "updater": {
+    "agreeUpgrade": "更新する",
+    "downloadingTitle": "更新をダウンロード中",
     "notAvailableTitle": "最新バージョンです",
     "notAvailable": "YarkText {version} は最新バージョンです。",
     "availableTitle": "アップデートがあります",
