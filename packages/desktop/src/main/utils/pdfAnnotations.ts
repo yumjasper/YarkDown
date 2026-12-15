@@ -9,12 +9,22 @@ import {
   PDFString,
   StandardFonts
 } from 'pdf-lib'
-import type { PdfAnnotation, PdfFormValue } from '@shared/pdf'
+import { maxPdfSignatureImageEdge, type PdfAnnotation, type PdfFormValue } from '@shared/pdf'
 import { assertUnsignedPdf, fillPdfFields } from './pdfTools'
 
 export const pdfHash = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex')
 const name = PDFName.of
-const kinds = new Set(['Highlight', 'Underline', 'StrikeOut', 'Text', 'FreeText', 'Ink', 'Square'])
+const kinds = new Set(['Highlight', 'Underline', 'StrikeOut', 'Text', 'FreeText', 'Ink', 'Square', 'Stamp'])
+const pngPrefix = 'data:image/png;base64,'
+const validStampImage = (data: string): boolean => {
+  const header = Buffer.from(data.slice(pngPrefix.length, pngPrefix.length + 32), 'base64')
+  if (header.length !== 24 || header.readBigUInt64BE(0) !== 0x89504e470d0a1a0an ||
+    header.toString('ascii', 12, 16) !== 'IHDR') return false
+  const width = header.readUInt32BE(16)
+  const height = header.readUInt32BE(20)
+  return width > 0 && height > 0 && Math.max(width, height) <= maxPdfSignatureImageEdge
+}
+const pdfNumber = (value: number) => PDFNumber.of(value).toString()
 const numbers = (values: unknown, min: number, multiple: number): values is number[] =>
   Array.isArray(values) &&
   values.length >= min &&
@@ -72,11 +82,13 @@ export const validatePdfAnnotations = (changes: PdfAnnotation[], pageCount: numb
     )
       throw new Error('Invalid ink path.')
     if (
-      item.appearance &&
-      (!/^data:image\/png;base64,[a-z\d+/=]+$/i.test(item.appearance) ||
-        item.appearance.length > 3000000)
+      item.appearance !== undefined &&
+      (typeof item.appearance !== 'string' || item.appearance.length > 3000000 ||
+        !/^data:image\/png;base64,[a-zA-Z\d+/]+={0,2}$/.test(item.appearance))
     )
-      throw new Error('Invalid caption appearance.')
+      throw new Error('Invalid PDF annotation appearance.')
+    if (item.kind === 'Stamp' && (!item.appearance || !validStampImage(item.appearance)))
+      throw new Error('Invalid PDF signature image.')
     if (
       (item.fontSize !== undefined &&
         (!Number.isFinite(item.fontSize) || item.fontSize < 8 || item.fontSize > 72)) ||
@@ -238,6 +250,10 @@ export const annotatePdf = async(
       // Empty text retains typography for readers inspecting AP; the raster appearance supplies CJK glyphs.
       drawing += `BT /Helv ${change.fontSize || 14} Tf ${change.letterSpacing || 0} Tc () Tj ET\n`
       drawing += `${w} 0 0 ${h} 0 0 cm /Caption Do\n`
+    } else if (change.kind === 'Stamp' && change.appearance) {
+      const image = await doc.embedPng(change.appearance)
+      resources.set(name('XObject'), doc.context.obj({ Signature: image.ref }))
+      drawing += `${pdfNumber(w)} 0 0 ${pdfNumber(h)} 0 0 cm /Signature Do\n`
     } else if (change.kind === 'Text') {
       dict.set(name('Name'), name('Comment'))
       dict.set(name('Open'), doc.context.obj(false))
@@ -249,8 +265,9 @@ export const annotatePdf = async(
       drawing += `${inset} ${inset} ${Math.max(0, w - change.width)} ${Math.max(0, h - change.width)} re S\n`
     } else if (change.kind === 'Ink') {
       for (const line of change.inkList || []) {
-        drawing += `${line[0] - x} ${line[1] - y} m `
-        for (let i = 2; i < line.length; i += 2) drawing += `${line[i] - x} ${line[i + 1] - y} l `
+        drawing += `${pdfNumber(line[0] - x)} ${pdfNumber(line[1] - y)} m `
+        for (let i = 2; i < line.length; i += 2)
+          drawing += `${pdfNumber(line[i] - x)} ${pdfNumber(line[i + 1] - y)} l `
         drawing += 'S\n'
       }
     } else {

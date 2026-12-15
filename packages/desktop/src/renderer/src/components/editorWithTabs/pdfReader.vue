@@ -300,6 +300,10 @@
               }
             "
             @tool="(kind) => annotationWorkspace?.chooseTool(kind)"
+            @signature="(signature) => {
+              toolWorkspace?.closePanel()
+              annotationWorkspace?.armSignature(signature)
+            }"
             @appearance="
               (number, rect, image, text, content) =>
                 annotationWorkspace?.addPageAppearance(number, rect, image, text, content)

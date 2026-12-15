@@ -36,14 +36,30 @@
         >
           <pdf-icon name="outline" />
         </button>
-        <p>
-          {{
-            label(
-              '填写文字、手绘签名与保存统一使用主工具栏的题注、手写画笔和保存图标。手绘签名不是证书数字签名。',
-              'Drawn signatures are not certificate signatures. XFA and encrypted/signed files are not edited; use Add fill text for CJK.'
-            )
-          }}
-        </p>
+        <button
+          class="signature-action"
+          :disabled="!editable"
+          @click="signatureMode = 'ink'"
+        >
+          <pdf-icon name="Ink" />{{ label('添加手写签名', 'Add handwritten signature') }}
+        </button>
+        <button
+          class="signature-action"
+          :disabled="!editable"
+          @click="signatureMode = 'image'"
+        >
+          <pdf-icon name="image" />{{ label('添加图片签名', 'Add image signature') }}
+        </button>
+        <pdf-signature-dialog
+          v-if="signatureMode && editable"
+          :mode="signatureMode"
+          @close="signatureMode = undefined"
+          @place="(signature) => {
+            signatureMode = undefined
+            emit('signature', signature)
+          }"
+        />
+        <p>{{ label('签名作为可见批注保存，不提供证书验证。', 'Signatures are saved as visible annotations, without certificate validation.') }}</p>
         <div
           v-for="field in fields"
           :key="field.name"
@@ -263,6 +279,8 @@ import { useEditorStore } from '@/store/editor'
 import { editablePdfFields, type PdfWorkspaceField } from '@/util/pdfFormFields'
 import PdfAdvancedTools from './pdfAdvancedTools.vue'
 import PdfIcon from './pdfIcon.vue'
+import PdfSignatureDialog from './pdfSignatureDialog.vue'
+import type { PdfSignature } from '@/util/pdfSignature'
 
 const props = defineProps<{
   file: IFileState
@@ -276,6 +294,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   group: [value: string]
   tool: [kind: PdfAnnotationKind]
+  signature: [value: PdfSignature]
   appearance: [
     page: number,
     rect: PdfAnnotation['rect'],
@@ -300,6 +319,8 @@ const editable = computed(
   () => !!props.pdfDocument && !props.restriction && !props.file.pdfSaving && !busy.value
 )
 const contentEditable = computed(() => editable.value && !props.contentRestriction)
+const signatureMode = ref<PdfSignature['kind']>()
+watch(editable, (enabled) => { if (!enabled) signatureMode.value = undefined })
 const selectGroup = (id: string) => {
   group.value = group.value === id ? '' : id
   status.value = ''
@@ -604,4 +625,5 @@ input[type='file'] {
   min-width: 140px;
 }
 nav button, .tool-panel button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 6px; }
+.signature-action { gap: 6px; }
 </style>

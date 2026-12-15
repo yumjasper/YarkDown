@@ -1,7 +1,11 @@
 <template>
   <div
     class="pdf-annotation-workspace"
-    :class="{ 'pdf-hand-mode': tool === 'Hand', 'pdf-panning': !!panning }"
+    :class="{
+      'pdf-hand-mode': tool === 'Hand',
+      'pdf-panning': !!panning,
+      'pdf-signature-mode': !!pendingSignature
+    }"
     :data-pdf-tool="tool"
   >
     <pdf-annotation-toolbar
@@ -48,6 +52,24 @@
       role="status"
     >
       {{ restriction }}
+    </div>
+    <div
+      v-else-if="pendingSignature"
+      class="pdf-annotation-hint pdf-signature-hint"
+    >
+      <span role="status">{{ label('点击页面放置签名。', 'Click a page to place the signature.') }}</span>
+      <button
+        type="button"
+        @click="placeSignatureAtPageCenter"
+      >
+        {{ label('放在当前页中央', 'Place in the center of the current page') }}
+      </button>
+      <button
+        type="button"
+        @click="pendingSignature = undefined"
+      >
+        {{ label('取消放置', 'Cancel placement') }}
+      </button>
     </div>
     <div
       v-else-if="!['Select', 'Hand'].includes(tool)"
@@ -374,7 +396,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { PDFViewer, EventBus } from 'pdfjs-dist/web/pdf_viewer.mjs'
@@ -395,6 +417,8 @@ import {
 } from '@/util/pdfAnnotationMove'
 import { markerPalette, updateMarkerPalette, boundedMarkerPresets } from '@/util/pdfMarkerPresets'
 import { pdfSelectionText } from '@/util/pdfSelectionText'
+import { placePdfSignature, pdfSignatureWidth, type PdfSignature, type PdfSignaturePoint } from '@/util/pdfSignature'
+import { placePdfSignatureImage } from '@/util/pdfSignatureImage'
 
 type Tool = PdfAnnotationKind | 'Select' | 'Hand' | 'Erase'
 interface ListedAnnotation extends PdfAnnotation {
@@ -419,6 +443,7 @@ const store = useEditorStore()
 const { locale } = useI18n()
 const label = (zh: string, en: string) => (locale.value.startsWith('zh') ? zh : en)
 const tool = ref<Tool>('Select')
+const pendingSignature = shallowRef<PdfSignature>()
 const color = ref(localStorage.getItem('pdf-marker-color') || '#fff100')
 const author = ref(localStorage.getItem('pdf-annotation-author') || 'YarkText')
 const sidebar = ref(false)
@@ -480,7 +505,8 @@ const toolNames: Array<[Tool, string, string]> = [
   ['Erase', '橡皮擦', 'Eraser']
 ]
 const tools = computed(() => toolNames.map(([kind, zh, en]) => ({ kind, label: label(zh, en) })))
-const kindLabel = (kind: string) => tools.value.find((item) => item.kind === kind)?.label || kind
+const kindLabel = (kind: string) => kind === 'Stamp'
+  ? label('印章', 'Stamp') : tools.value.find((item) => item.kind === kind)?.label || kind
 const visibleAnnotations = computed<ListedAnnotation[]>(() => {
   const replaced = new Set(drafts.value.map((item) => item.sourceId).filter(Boolean))
   return [
@@ -848,6 +874,7 @@ const markSelection = (kind: PdfAnnotationKind) => {
 const chooseTool = (value: Tool) => {
   if (!['Select', 'Hand'].includes(value) && !editable.value) return
   applyEdit()
+  pendingSignature.value = undefined
   cancelGesture()
   stopPanning()
   editingAnnotation.value = false
@@ -872,9 +899,67 @@ const addPageAppearance = (
   selectedId.value = ''
   chooseTool('Select')
 }
+const armSignature = (signature: PdfSignature) => {
+  if (!editable.value) return
+  chooseTool('Select')
+  hideSelectionMenu()
+  window.getSelection()?.removeAllRanges()
+  pendingSignature.value = signature
+  props.viewer?.container.focus({ preventScroll: true })
+}
+const addSignature = (
+  page: number,
+  view: ReturnType<PDFPageProxy['getViewport']>,
+  center: PdfSignaturePoint
+) => {
+  const signature = pendingSignature.value
+  if (!editable.value || !signature) return
+  if (signature.kind === 'ink') {
+    const geometry = placePdfSignature(signature.strokes, view, center)
+    if (!geometry) return
+    add([create('Ink', page, geometry.rect, {
+      inkList: geometry.inkList,
+      color: '#1f2937',
+      width: pdfSignatureWidth,
+      text: label('手写签名', 'Handwritten signature')
+    })])
+  } else {
+    const geometry = placePdfSignatureImage(signature.image, view, center, view.rotation)
+    if (!geometry) return
+    add([create('Stamp', page, geometry.rect, {
+      appearance: geometry.appearance,
+      text: label('图片签名', 'Image signature')
+    })])
+  }
+  pendingSignature.value = undefined
+  feedback.value = label('已放置签名。可撤销、保存或另存为副本。', 'Signature placed. Undo, save, or save a copy.')
+  feedbackVersion.value++
+}
+const signatureClick = (event: MouseEvent) => {
+  if (!pendingSignature.value || event.button !== 0) return
+  const hit = pageGeometry(event.target as Element)
+  if (!hit?.bounds.width || !hit.bounds.height) return
+  const view = props.viewer?.getPageView(hit.pageNumber - 1)
+  const viewport = view?.pdfPage?.getViewport({ scale: 1, rotation: hit.viewport.rotation })
+  if (!viewport) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  addSignature(hit.pageNumber, viewport, [
+    (event.clientX - hit.bounds.left) * viewport.width / hit.bounds.width,
+    (event.clientY - hit.bounds.top) * viewport.height / hit.bounds.height
+  ])
+}
+const placeSignatureAtPageCenter = () => {
+  if (!props.page) return
+  const view = props.viewer?.getPageView(props.page - 1)
+  const viewport = view?.pdfPage?.getViewport({ scale: 1, rotation: view.viewport.rotation })
+  if (viewport) addSignature(props.page, viewport, [viewport.width / 2, viewport.height / 2])
+}
+watch(editable, (enabled) => { if (!enabled) pendingSignature.value = undefined })
 defineExpose({
   chooseTool,
   addPageAppearance,
+  armSignature,
   tool,
   enterAnnotationEdit,
   exitAnnotationEdit,
@@ -989,7 +1074,10 @@ const dismissMenu = (event: PointerEvent | KeyboardEvent) => {
   if (!(event.target as Element)?.closest?.('.pdf-annotation-context-menu'))
     contextMenu.value = undefined
   if (event instanceof KeyboardEvent) {
-    if (event.key === 'Escape' && annotationDrag) cancelGesture()
+    if (event.key === 'Escape') {
+      if (annotationDrag) cancelGesture()
+      pendingSignature.value = undefined
+    }
     return
   }
   if (!(event.target as Element).closest('.pdf-selection-menu')) hideSelectionMenu()
@@ -1160,9 +1248,13 @@ const finishAnnotationDrag = (event: PointerEvent) => {
   return true
 }
 const pointerDown = (event: PointerEvent) => {
+  if (pendingSignature.value) return
+  const target = event.target as Element
+  const ink = tool.value === 'Ink'
   if (
     event.button !== 0 ||
-    (event.target as Element).closest('.pdf-edit-block, input, textarea, select, button, a')
+    (ink && (!event.isPrimary || drawing)) ||
+    target.closest('.pdf-edit-block, input, textarea, select, button, a')
   )
     return
   if (tool.value === 'Hand' && event.button === 0 && props.viewer) {
@@ -1180,14 +1272,10 @@ const pointerDown = (event: PointerEvent) => {
     container.setPointerCapture(event.pointerId)
     return
   }
-  const annotationId = (event.target as Element)
-    .closest('[data-annotation-id]')
-    ?.getAttribute('data-annotation-id')
-  if (annotationId && tool.value !== 'Erase') {
+  const annotationId = target.closest('[data-annotation-id]')?.getAttribute('data-annotation-id')
+  if (annotationId && tool.value !== 'Erase' && !ink) {
     const item = visibleAnnotations.value.find((item) => item.id === annotationId)
-    const handle = (event.target as Element)
-      .closest('[data-resize-handle]')
-      ?.getAttribute('data-resize-handle')
+    const handle = target.closest('[data-resize-handle]')?.getAttribute('data-resize-handle')
     if (item && tool.value === 'Select')
       startAnnotationDrag(event, item, !!handle, handle || undefined)
     return
@@ -1195,10 +1283,7 @@ const pointerDown = (event: PointerEvent) => {
   if (editingAnnotation.value) exitAnnotationEdit()
   selecting = tool.value === 'Select'
   if (tool.value === 'Erase' && editable.value) {
-    const id = (event.target as Element)
-      .closest('[data-annotation-id]')
-      ?.getAttribute('data-annotation-id')
-    const item = visibleAnnotations.value.find((item) => item.id === id)
+    const item = visibleAnnotations.value.find((item) => item.id === annotationId)
     if (item) {
       select(item)
       removeSelected()
@@ -1214,17 +1299,16 @@ const pointerDown = (event: PointerEvent) => {
     (!marker && !['Text', 'FreeText', 'Square', 'Ink'].includes(tool.value))
   )
     return
-  const target = event.target as Element
   const geometry = pageGeometry(target)
-  if (!geometry || target.closest('.pdf-draft-layer')) return
+  if (!geometry || (!ink && target.closest('.pdf-draft-layer'))) return
   event.preventDefault()
   event.stopPropagation()
   const [x, y] = point(geometry, event.clientX, event.clientY)
-  if (marker || tool.value === 'Square' || tool.value === 'Ink') {
+  if (marker || tool.value === 'Square' || ink) {
     drawing = {
       geometry,
       points: [x, y],
-      kind: marker ? 'Marker' : tool.value === 'Ink' ? 'Ink' : 'Square',
+      kind: marker ? 'Marker' : ink ? 'Ink' : 'Square',
       pointerId: event.pointerId
     }
     props.viewer?.container.setPointerCapture(event.pointerId)
@@ -1289,6 +1373,11 @@ const pointerUp = (event: PointerEvent) => {
     const current = drawing
     drawing = undefined
     props.viewer?.container.releasePointerCapture(event.pointerId)
+    if (current.kind === 'Ink' && current.points.length < 10000) {
+      const end = point(current.geometry, event.clientX, event.clientY)
+      if (end[0] !== current.points.at(-2) || end[1] !== current.points.at(-1))
+        current.points.push(...end)
+    }
     if (current.points.length >= 4) add([drawingAnnotation(current)])
     scheduleRender()
   } else if (['Highlight', 'Underline', 'StrikeOut'].includes(tool.value)) {
@@ -1378,7 +1467,7 @@ const renderDrafts = () => {
       viewport: geometry.viewport
     })),
     items,
-    tool.value !== 'Hand' && !drawing,
+    tool.value !== 'Hand' && tool.value !== 'Ink' && !drawing,
     selectedId.value,
     editingAnnotation.value
   )
@@ -1437,7 +1526,7 @@ const cancelGesture = () => {
   scheduleRender()
 }
 const importedClick = (event: MouseEvent) => {
-  if (tool.value === 'Hand' || tool.value === 'Erase') return
+  if (tool.value === 'Hand' || tool.value === 'Erase' || tool.value === 'Ink') return
   const id = (event.target as Element)
     .closest('[data-annotation-id]')
     ?.getAttribute('data-annotation-id')
@@ -1449,6 +1538,7 @@ const importedClick = (event: MouseEvent) => {
   }
 }
 const importedDoubleClick = (event: MouseEvent) => {
+  if (tool.value === 'Ink') return
   const id = (event.target as Element)
     .closest('[data-annotation-id]')
     ?.getAttribute('data-annotation-id')
@@ -1580,7 +1670,7 @@ const loadVisibleAnnotations = () => {
     console.error('Unable to read PDF annotations:', error)
   })
 }
-watch([sidebar, tool, feedback, () => props.restriction], () => {
+watch([sidebar, tool, feedback, pendingSignature, () => props.restriction], () => {
   void nextTick(() => emit('layout'))
 })
 watch([() => props.page, sidebar], loadVisibleAnnotations)
@@ -1625,6 +1715,7 @@ watch(
     container.addEventListener('scroll', scrolled, { passive: true })
     container.addEventListener('pointerdown', pointerDown, true)
     container.addEventListener('copy', copySelectedText, true)
+    container.addEventListener('click', signatureClick, true)
     container.addEventListener('click', importedClick)
     container.addEventListener('dblclick', importedDoubleClick)
     container.addEventListener('contextmenu', annotationContext)
@@ -1656,6 +1747,7 @@ watch(
       selecting = false
       hideSelectionMenu()
       captionPosition.value = undefined
+      pendingSignature.value = undefined
       cancelAnimationFrame(selectionFrame)
       document.removeEventListener('selectionchange', updateSelectionMenu)
       document.removeEventListener('pointerdown', dismissMenu)
@@ -1672,6 +1764,7 @@ watch(
       hiddenOriginals.clear()
       container.removeEventListener('pointerdown', pointerDown, true)
       container.removeEventListener('copy', copySelectedText, true)
+      container.removeEventListener('click', signatureClick, true)
       container.removeEventListener('click', importedClick)
       container.removeEventListener('dblclick', importedDoubleClick)
       container.removeEventListener('contextmenu', annotationContext)
@@ -1748,6 +1841,23 @@ input[type='color'] {
   font-size: 12px;
   color: var(--editorColor50);
   border-bottom: 1px solid var(--editorColor10);
+}
+.pdf-signature-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--editorColor);
+}
+.pdf-annotation-workspace[data-pdf-tool='Ink'] :deep(.page) {
+  touch-action: none;
+}
+.pdf-annotation-workspace[data-pdf-tool='Ink'] :deep(.page),
+.pdf-annotation-workspace[data-pdf-tool='Ink'] :deep(.page *),
+.pdf-signature-mode :deep(.page),
+.pdf-signature-mode :deep(.page *) {
+  cursor: crosshair !important;
+  user-select: none;
 }
 .pdf-annotation-body {
   display: flex;

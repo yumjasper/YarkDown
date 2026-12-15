@@ -59,6 +59,14 @@ describe('standard PDF annotations', () => {
     expect(deleted.context.lookup(deleted.getPage(0).node.Annots()!.get(0), PDFDict).get(name('Subtype'))).toBe(name('Link'))
   })
 
+  it('rejects missing, invalid and oversized signature rasters', () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64')
+    expect(() => validatePdfAnnotations([annotation('Stamp')], 2)).toThrow('Invalid PDF signature image')
+    expect(() => validatePdfAnnotations([annotation('Stamp', { appearance: 'data:image/png;base64,bm90IGEgcG5n' })], 2)).toThrow('Invalid PDF signature image')
+    png.writeUInt32BE(100000, 16)
+    expect(() => validatePdfAnnotations([annotation('Stamp', { appearance: `data:image/png;base64,${png.toString('base64')}` })], 2)).toThrow('Invalid PDF signature image')
+  })
+
   it('rejects invalid geometry, duplicate ids, nonexistent originals and signed PDFs', async() => {
     expect(() => validatePdfAnnotations([annotation('Square', { rect: [NaN, 0, 20, 20] })], 2)).toThrow()
     expect(() => validatePdfAnnotations([annotation('Text'), annotation('Text')], 2)).toThrow()

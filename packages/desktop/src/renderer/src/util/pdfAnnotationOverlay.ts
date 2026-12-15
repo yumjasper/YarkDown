@@ -125,7 +125,7 @@ export class PdfAnnotationOverlay {
           'data-annotation-id': item.id
         })
         const [x, y, right, top] = item.rect
-        if (item.kind === 'FreeText' && item.appearance)
+        if ((item.kind === 'FreeText' || item.kind === 'Stamp') && item.appearance)
           group.append(
             svg('image', {
               href: item.appearance,
@@ -133,6 +133,7 @@ export class PdfAnnotationOverlay {
               y: 0,
               width: right - x,
               height: top - y,
+              preserveAspectRatio: item.kind === 'Stamp' ? 'none' : 'xMidYMid meet',
               transform: `translate(${x} ${top}) scale(1 -1)`
             })
           )

@@ -20,6 +20,7 @@ const paths: Record<string, string> = {
   edit: 'M3 3h12v18H3ZM7 7h4M7 11h4M13 18l7-7 2 2-7 7-3 1Z',
   export: 'M3 3h12v18H3ZM7 7h4M14 12h8m-3-3 3 3-3 3',
   create: 'M3 3h12v18H3ZM7 7h4M17 15h6M20 12v6',
+  image: 'M3 4h18v16H3ZM3 16l5-5 4 4 4-4 5 5M8 8h.01',
   Select: 'M5 3 19 13l-7 1-3 7Z',
   Hand: 'M8 12V5a2 2 0 0 1 4 0v6-8a2 2 0 0 1 4 0v8-6a2 2 0 0 1 4 0v10c0 5-3 7-7 7h-1c-2 0-3-1-4-3l-4-6a2 2 0 0 1 3-2l3 3',
   Highlight: 'm5 14 9-10 6 5-9 10H5Zm3 3 9-10M4 21h12',

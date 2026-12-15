@@ -1,7 +1,9 @@
 export const isPdfFile = (filename: string): boolean => /\.pdf$/i.test(filename)
 
+export const maxPdfSignatureImageEdge = 600
+
 export type PdfAnnotationKind =
-  'Highlight' | 'Underline' | 'StrikeOut' | 'Text' | 'FreeText' | 'Ink' | 'Square'
+  'Highlight' | 'Underline' | 'StrikeOut' | 'Text' | 'FreeText' | 'Ink' | 'Square' | 'Stamp'
 
 export interface PdfAnnotation {
   id: string
